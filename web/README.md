@@ -47,7 +47,9 @@ It works by fixed rules, not a language model, so the same list always gives the
 It knows the 33 parts in `parts.json`. For anything else a person enters the shop's number and price. Live prices for every
 part need a Digi-Key API key; [placing real orders by API](https://www.digikey.com/en/resources/api-solutions-faqs) also
 needs a Digi-Key credit account. The cart link follows
-[Digi-Key's FastAdd format](https://forum.digikey.com/t/digikey-fastadd-bulk-add-parts-into-a-digikey-cart-via-third-party-tooling-and-urls/61356/1).
+[Digi-Key's FastAdd format](https://forum.digikey.com/t/digikey-fastadd-bulk-add-parts-into-a-digikey-cart-via-third-party-tooling-and-urls/61356/1). On 23 December 2026 a link with three
+parts filled a real cart with the right parts, quantities and references. Two of the three prices had gone up since the
+snapshot, and the shop added an estimated tariff to two parts, so the page says its total leaves tariffs out.
 
 ## Files
 

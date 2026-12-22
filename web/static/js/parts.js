@@ -19,7 +19,7 @@ export function Cart({ j, d }) {
     ${easy.length > 1 && html`<div class="row"><${Btn} kind="ghost small" onClick=${all}>${t('Take every suggestion')}</${Btn}></div>`}
     ${rest.length > 0 && html`<div class="cart">${rest.map(x => (edit === x.i ? html`<${Decide} key=${'e' + x.i} x=${x} j=${j} close=${() => setEdit(null)}/>` : html`<${Settled} key=${x.i} x=${x} by=${d.settled[x.i]} change=${() => setEdit(x.i)}/>`))}</div>`}
     <label class="check"><input type="checkbox" checked=${cart.spares} disabled=${!C} onChange=${e => act('set_spares', { ...job, on: e.target.checked })}/><span>${t('Add 5 spares of each tiny resistor and capacitor. They are easy to lose.')}</span></label>
-    <div class="till"><div><span>${t('Parts in the cart')}</span><b>${exact(cart.cents)}</b></div>
+    <div class="till"><div><span>${t('Parts in the cart')}<small>${t('Before shipping, tax and tariffs')}</small></span><b>${exact(cart.cents)}</b></div>
       ${C && html`<div class="row"><${Btn} kind="main big" disabled=${open.length > 0 || !cart.cents} onClick=${() => act('order_parts', { ...job, cents: cart.cents })}>${t('Order the parts to {name}', { name: engineer(d.engineer).name })}</${Btn}>${!open.length && html`<${Links} cart=${cart}/>`}</div>
         <p class="simulated">${t('The order is simulated and nothing is bought. The Digi-Key link fills a real cart there. If you check out yourself, ask the engineer where to send it.')}</p>`}</div>
     <${Source} cart=${cart}/>`;
@@ -32,7 +32,7 @@ export function Bought({ d }) {
 }
 
 const Links = ({ cart }) => cart.links.map((url, i) => html`<a class="btn line" href=${url} target="_blank" rel="noopener">${cart.links.length > 1 ? t('Digi-Key cart, part {n}', { n: i + 1 }) : t('Fill a cart at Digi-Key')}</a>`);
-const Source = ({ cart }) => cart.read && html`<p class="small">${t('Prices and stock were read from Digi-Key’s pages, the oldest on {day}. The shop shows today’s, and adds shipping and tax.', { day: day(cart.read) })}</p>`;
+const Source = ({ cart }) => cart.read && html`<p class="small">${t('Prices and stock were read from Digi-Key’s pages, the oldest on {day}. The shop shows today’s, so its total can differ.', { day: day(cart.read) })}</p>`;
 
 function Settled({ x, by, change }) {
   const p = x.part;
