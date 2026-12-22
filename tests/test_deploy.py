@@ -82,3 +82,15 @@ def test_mainnet_is_refused():
     for name in ("finney", "wss://entrypoint-finney.opentensor.ai:443"):
         with pytest.raises(ValueError):
             chain.connect(name)
+
+
+@pytest.mark.parametrize("cafile,folder,uses_certifi", [(None, None, True), (None, "empty", True), ("/etc/ssl/cert.pem", None, False), (None, "full", False)])
+def test_certifi_steps_in_only_when_the_system_has_no_certificates(monkeypatch, tmp_path, cafile, folder, uses_certifi):
+    if folder == "full":
+        (tmp_path / "root.pem").touch()
+    capath = str(tmp_path) if folder else None
+    monkeypatch.setenv("SSL_CERT_FILE", "x")  # so monkeypatch restores it afterwards
+    monkeypatch.delenv("SSL_CERT_FILE")
+    monkeypatch.setattr(chain.ssl, "get_default_verify_paths", lambda: types.SimpleNamespace(cafile=cafile, capath=capath))
+    chain.ensure_certificates()
+    assert ("SSL_CERT_FILE" in chain.os.environ) is uses_certifi
