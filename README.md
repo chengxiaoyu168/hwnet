@@ -93,3 +93,7 @@ public drand beacon), and registration through polkadot.js because SDK 11 requir
 
 All code here was written during the hackathon. The way `localnet/genesis.mjs` builds a genesis from the
 runtime follows an approach the team used in an earlier project, EmbodiedArena.
+
+## License
+
+[MIT](LICENSE)
