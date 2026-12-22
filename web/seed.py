@@ -108,6 +108,12 @@ SOIL = dict(
     brief=T("A stick for one plant pot with a three-colour light: dry, fine, too wet. USB-powered."),
     checks=[rng(T("Supply voltage at the board"), 4.75, 5.25, "V"), yes(T("Light changes between dry and wet soil"))],
     bom=[part("U1", "ATtiny85"), part("D1", "RGB LED, common cathode"), part("R1-R3", "330 Ω", 3), part("P1", "Capacitive soil probe v1.2")])
+CLIMATE = dict(
+    title=T("Greenhouse climate monitor"), image="board", skills=["smd", "firmware"], budget=16_000, days=4, safe=True,
+    brief=T("Shows temperature and humidity on a small screen and sends them over Wi-Fi. Layout, firmware and the bare board are ready. I need one assembled unit."),
+    checks=[rng(T("3.3 V rail with USB at 5 V"), 3.2, 3.4, "V"), rng(T("Temperature against a reference"), -1, 1, "°C"), yes(T("Joins Wi-Fi and reports every minute"))],
+    bom=[part("U1", "ESP32-S3-WROOM-1-N8"), part("U2", "AP2112K-3.3TRG1"), part("U3", "SHT31-DIS-B"), part("DS1", "2.4 in SPI TFT, ILI9341"), part("J1", "USB-C receptacle, 16 pin"),
+         part("R1, R2", "5.1 kΩ 0402", 2), part("R3, R4", "4.7 kΩ 0402", 2), part("C1-C4", "100 nF 0402 X7R", 4), part("C5, C6", "10 µF 0805", 2), part("H1-H4", "M2.5 brass standoff, 8 mm", 4)])
 OPEN = [  # other people's jobs, on the engineers' board
     ("customer:ines", 0.4, "Istanbul", dict(title=T("Stage light remote"), image="pad", skills=["smd", "wiring"], budget=15_000, days=5, safe=True, brief=T("Six buttons and a slider that send DMX over USB."),
         checks=[yes(T("Every button and the slider send the right value"))], bom=[part("U1", "RP2040"), part("U2", "MAX3485"), part("RV1", "60 mm slide potentiometer")])),
@@ -154,6 +160,7 @@ def fill(m: Market) -> Market:
     play("engineer", "amara", "quote", job=j, price=7_600, days=3, bom=[{"ok": True}] * 4)
     play("customer", "", "accept_quote", job=j, engineer="amara")
     play("customer", "", "fund", job=j)
+    play("demo", "", "play_next", job=j)  # the parts
     for days_ago in (16, 14.5, 14, 13.5, 11, 10.5):
         at(days_ago)
         play("demo", "", "play_next", job=j)
@@ -168,6 +175,7 @@ def fill(m: Market) -> Market:
     play("engineer", "lin", "quote", job=j, price=24_000, days=5, bom=[{"ok": True}] * 5 + [{"ok": False, "note": T("Use 0603 for C1 to C4, the 0402 parts are out of stock.")}], text=T("Clear. I will leave a 4 mm gap above the sensor."))
     play("customer", "", "accept_quote", job=j, engineer="lin")
     play("customer", "", "fund", job=j)
+    play("demo", "", "play_next", job=j)
     at(9)
     play("engineer", "lin", "parts_received", job=j)
     at(5)
@@ -189,7 +197,7 @@ def fill(m: Market) -> Market:
     play("customer", "", "accept_quote", job=j, engineer=eng)
     play("customer", "", "fund", job=j)
     at(4.6)
-    play("customer", "", "parts_ordered", job=j)
+    play("demo", "", "play_next", job=j)
     at(1.4)
     play("engineer", eng, "parts_received", job=j)
     at(0.3)
@@ -203,11 +211,22 @@ def fill(m: Market) -> Market:
     play("engineer", "mei", "quote", job=j, price=17_500, days=4, bom=[{"ok": True}] * 8, text=T("Yes, I will fit the board into the stand before soldering the port."))
     play("customer", "", "accept_quote", job=j, engineer="mei")
     play("customer", "", "fund", job=j)
+    play("demo", "", "play_next", job=j)
     at(4)
     play("engineer", "mei", "parts_received", job=j)
     at(0.15)
     play("engineer", "mei", "submit", job=j, photos=photos, readings=[3.29, 121, 0.3, True], note=T("Port lines up with the stand. Two-hour run is in the second half of the video."))
     play("engineer", "mei", "say", job=j, text=T("Handed in. Tell me if you want the screen a little darker at night, that is a one-line change."))
+
+    # paid, and the parts agent has a cart ready
+    at(1.1)
+    j = post(m, CLIMATE, "London")
+    play("customer", "", "open_design", job=j, engineer="sofia")
+    play("engineer", "sofia", "quote", job=j, price=15_500, days=4, bom=[{"ok": i != 7, "note": T("Use 0603 here, the pads on the board are 0603.") if i == 7 else ""} for i in range(10)],
+         text=T("Everything else is clear. I have flux and stencils for this size."))
+    play("customer", "", "accept_quote", job=j, engineer="sofia")
+    at(0.05)
+    play("customer", "", "fund", job=j)
 
     for who, days_ago, city, spec in OPEN:
         at(days_ago)
