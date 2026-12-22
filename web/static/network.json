@@ -1,0 +1,81 @@
+{
+ "netuid": 757,
+ "block": 8717299,
+ "tempo": 360,
+ "miner_alpha_per_tempo": 147.6,
+ "neurons": [
+  {
+   "uid": 0,
+   "hotkey": "5GBMJ5sHd9uiviRXHi8ekV1Uonhgh1rYAXqAQx4cPwSZUjmB",
+   "name": "hw-owner",
+   "role": "owner",
+   "permit": true,
+   "stake": 213.392374761,
+   "incentive": 0.0,
+   "dividends": 0.0,
+   "last_update": 8716551,
+   "registered": 8716551
+  },
+  {
+   "uid": 1,
+   "hotkey": "5EkF8DVNszDJ23ncQzr8tTxCwA9SGnkhbDvZgK5sLTmEAyMX",
+   "name": "hw-validator",
+   "role": "validator",
+   "permit": true,
+   "stake": 280.681539397,
+   "incentive": 0.0,
+   "dividends": 0.0,
+   "last_update": 8717003,
+   "registered": 8716568
+  },
+  {
+   "uid": 2,
+   "hotkey": "5EUH3MnjW4zemgAum4cDPZ784Gs2yLEo9rLqNYirNBMXuuyY",
+   "name": "hw-miner-1",
+   "role": "miner",
+   "permit": false,
+   "stake": 0.0,
+   "incentive": 0.0,
+   "dividends": 0.0,
+   "last_update": 8716574,
+   "registered": 8716574
+  },
+  {
+   "uid": 3,
+   "hotkey": "5F6vAnhCDySeUpmt2fjvN2tanZrcU1tcRunJpPj22mDrdrUF",
+   "name": "hw-miner-2",
+   "role": "miner",
+   "permit": false,
+   "stake": 0.0,
+   "incentive": 0.0,
+   "dividends": 0.0,
+   "last_update": 8716581,
+   "registered": 8716581
+  },
+  {
+   "uid": 4,
+   "hotkey": "5DDMFEMjnM6k5KfiT7MtpWq878xLGHtaTLukUg7GNuaL61Ds",
+   "name": "hw-miner-3",
+   "role": "miner",
+   "permit": false,
+   "stake": 0.0,
+   "incentive": 0.0,
+   "dividends": 0.0,
+   "last_update": 8716587,
+   "registered": 8716587
+  }
+ ],
+ "weights": [
+  {
+   "from": 1,
+   "to": 0,
+   "weight": 0.85
+  },
+  {
+   "from": 1,
+   "to": 2,
+   "weight": 0.15
+  }
+ ],
+ "read_at": 1797951829.5313675
+}
