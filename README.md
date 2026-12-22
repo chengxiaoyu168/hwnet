@@ -90,7 +90,9 @@ public drand beacon), and registration through polkadot.js because SDK 11 requir
 - Device-signed self-tests can be emulated in software. The plan adds video with a fresh code and spot
   checks of returned boards.
 - Missing receipts can only be noticed if customers or engineers send them to validators themselves.
-- Not built yet: parts-ordering agent, device firmware, jury appeals, damaged-parts claims.
+- The parts agent fills a cart from the parts list, but it knows only 33 parts, its prices are a dated snapshot, and no order is
+  placed for real.
+- Not built yet: device firmware, jury appeals, damaged-parts claims.
 
 ## Layout
 
@@ -102,7 +104,7 @@ public drand beacon), and registration through polkadot.js because SDK 11 requir
 | `hwnet/orders.py`, `jury.py` | Order states and escrow books, random jury |
 | `hwnet/chain.py`, `cli.py`, `config.py` | Bittensor SDK calls, commands, every tunable number |
 | `hwnet/deploy.py` | Testnet deployment, one resumable step at a time |
-| `web/` | Marketplace page: matching, leaderboard, order flow, server |
+| `web/` | Marketplace page: matching, leaderboard, order flow, parts agent, server |
 | `localnet/`, `scripts/` | Local chain, demo |
 | `docs/standard-build.zh.md` | Parts and wiring of the standard board (Chinese) |
 

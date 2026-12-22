@@ -1,11 +1,12 @@
-import { html, t, useApp, useState, useEffect, useRef, useTick, money, num, pct, ago, left, short, Btn, Chip, Stars, Skills, Tag, Field, Files, Upload, Empty, Copy, act, setRole, engineer, say, ROLE } from './lib.js';
+import { html, t, useApp, useState, useEffect, useRef, useTick, money, num, pct, ago, left, short, Btn, Chip, Stars, Skills, Tag, Field, Files, Upload, Empty, act, setRole, engineer, say, ROLE } from './lib.js';
+import { Cart, Bought, Hint } from './parts.js';
 
 export const TRACK = ['Matched', 'Paid in', 'Parts', 'Build', 'Hand-in', 'Shipping', 'Delivered', 'Done'];
 const AT = { agreed: 1, funded: 2, building: 3, submitted: 4, approved: 5, shipped: 5, delivered: 6, accepted: 7, closed: 8 };
 export const STATE = { agreed: 'Waiting for payment', funded: 'Parts on order', building: 'In build', submitted: 'Waiting for your review', approved: 'Ready to ship', shipped: 'On its way', delivered: 'Delivered', accepted: 'Accepted', disputed: 'With the jury', closed: 'Finished', cancelled: 'Ended early' };
 export const VERDICT = { pass: 'Built as agreed', partial: 'Partly as agreed', fail: 'Not as agreed', shipping_damage: 'Damaged in transit' };
 export const current = j => { const d = j.deals?.[j.deals.length - 1]; return d && d.state !== 'cancelled' ? d : null; };
-export const stateName = (d, role) => t(role === 'engineer' && d.state === 'submitted' ? 'With the customer for review' : STATE[d.state]);
+export const stateName = (d, role) => t(role === 'engineer' && d.state === 'submitted' ? 'With the customer for review' : d.state === 'funded' && !d.parts_ordered ? 'Parts to order' : STATE[d.state]);
 
 export function Orders() {
   const { view } = useApp();
@@ -77,7 +78,7 @@ function Turn({ j }) {
 // -- before there is an order ------------------------------------------------
 function Offers({ j }) {
   const list = Object.entries(j.talks).filter(([, x]) => x.state !== 'closed');
-  const quoted = list.filter(([, x]) => x.quote);
+  const quoted = list.filter(([, x]) => x.quote), lost = j.estimate.lines.filter(x => !x.part).length;
   return html`<section class="card act"><h2>${quoted.length ? t('Accept a quote') : list.length ? t('Talk it through') : t('Choose an engineer')}</h2>
     ${!list.length && html`<p>${t('Pick someone yourself, or let the system assign an engineer who is online.')}</p>`}
     ${list.map(([id, x]) => { const e = engineer(id), q = x.quote; return html`<div class="offer"><${Chip} name=${e.name} size=${52} online=${e.online}/><div><h3>${e.name}</h3><p class="soft">${t(e.city)}, ${t('rank {n}', { n: e.place })}</p></div>
@@ -85,6 +86,7 @@ function Offers({ j }) {
         <div class="full">${q.bom.some(b => !b.ok) && html`<p class="flag">${t('Changes to the parts list:')}</p><ul class="flags">${q.bom.map((b, i) => !b.ok && html`<li><b>${j.bom[i].ref}</b> ${t(b.note)}</li>`)}</ul>`}
           <${Split} s=${q.split}/><div class="row"><${Btn} kind="main" onClick=${() => act('accept_quote', { job: j.id, engineer: id })}>${t('Accept and lock the design')}</${Btn}></div></div>`
         : x.state === 'asked' ? html`<${Btn} kind="main" onClick=${() => act('open_design', { job: j.id, engineer: id })}>${t('Open my design to them')}</${Btn}>` : html`<p class="soft">${t('Reading your design')}</p>`}</div>`; })}
+    <p class="soft">${t('Parts come on top, about {cents}. The parts agent orders them once your payment is held.', { cents: j.estimate.cents })}${lost ? ' ' + t('It has no match yet for {n} lines.', { n: lost }) : ''}</p>
     <div class="row"><a class=${'btn ' + (list.length ? 'line' : 'main')} href=${'#find-' + j.id}>${list.length ? t('Look for someone else') : t('Find engineers')}</a></div></section>`;
 }
 function Split({ s }) {
@@ -100,7 +102,7 @@ function QuoteForm({ j }) {
   if (mine?.state === 'closed') return html`<section class="card"><h2>${t('This conversation is closed')}</h2></section>`;
   return html`<section class="card act"><h2>${q ? t('Quote sent. You can still change it.') : t('Check the parts list, then quote')}</h2>
     <p class="soft">${t('Look at type, package, quantity and stock. A wrong part found now saves a week later.')}</p>
-    <div class="review">${j.bom.map((b, i) => html`<div class=${bom[i].ok === false ? 'no' : bom[i].ok ? 'yes' : ''}><b>${b.ref}</b><span>${b.part}<small>× ${b.qty}</small></span>
+    <div class="review">${j.bom.map((b, i) => html`<div class=${bom[i].ok === false ? 'no' : bom[i].ok ? 'yes' : ''}><b>${b.ref}</b><span>${b.part}<small>× ${b.qty}</small><${Hint} x=${j.estimate?.lines[i]}/></span>
       <span class="yn"><button type="button" aria-pressed=${bom[i].ok === true} onClick=${() => put(i, { ok: true, note: '' })}>${t('Fine')}</button><button type="button" aria-pressed=${bom[i].ok === false} onClick=${() => put(i, { ok: false })}>${t('Change')}</button></span>
       ${bom[i].ok === false && html`<input value=${bom[i].note} aria-label=${t('What should change')} placeholder=${t('What should change')} onInput=${e => put(i, { note: e.target.value })}/>`}</div>`)}</div>
     <div class="row"><${Btn} kind="ghost small" onClick=${() => setBom(bom.map(b => (b.ok === null ? { ok: true, note: '' } : b)))}>${t('Mark the rest as fine')}</${Btn}><span class="soft">${t('{a} of {b} checked', { a: done, b: bom.length })}</span></div>
@@ -122,14 +124,16 @@ function Work({ j, d }) {
     body = html`<p>${C ? t('The money is held, not paid out. The engineer also puts down a bond of {cents}, which pays you back if you win a dispute.', { cents: d.split.bond }) : t('Work starts once the payment is held. Your bond of {cents} is taken at the same moment and returned at the end.', { cents: d.split.bond })}</p><${Split} s=${d.split}/>
       ${C && html`<div class="row"><${Btn} kind="main big" onClick=${() => act('fund', job)}>${t('Pay {cents} into escrow', { cents: d.price })}</${Btn}><span class="simulated">${t('Simulated. Nobody is charged.')}</span></div>`}`;
   } else if (s === 'funded') {
-    title = C ? (d.parts_ordered ? t('Parts are on their way to {name}', { name: engineer(d.engineer).name }) : t('Order the parts')) : t('Waiting for {n} kinds of parts', { n: j.bom.length });
-    const list = j.bom.map((b, i) => `${b.ref}\t${b.part}\t${b.qty}`).join('\n');
-    body = C ? html`<p>${t('They ship straight to the engineer. The address goes to the shop and the courier only.')}</p>
-        <div class="row"><${Btn} kind="main" disabled title=${t('Not built yet')}>${t('Order all parts in one click')}</${Btn}><${Tag}>${t('Not built yet')}</${Tag}></div>
-        <p class="soft">${t('The parts agent will fill a shop cart from this list. Until then, copy the list and order it yourself.')}</p>
-        <div class="row"><${Copy} text=${list}>${t('Copy the shopping list')}</${Copy}>${!d.parts_ordered && html`<${Btn} kind="line small" onClick=${() => act('parts_ordered', job)}>${t('I have ordered the parts')}</${Btn}>`}</div>`
-      : html`<p>${t('Confirm only when everything is on your bench. The build clock of {n} days starts then, so late parts are never your delay.', { n: d.days })}</p><div class="row"><${Btn} kind="main big" onClick=${() => act('parts_received', job)}>${t('All parts arrived')}</${Btn}></div>`;
-    if (C) extra = more('switch', t('Switch engineer'));
+    const name = engineer(d.engineer).name, arrived = html`<${Btn} kind="main big" onClick=${() => act('parts_received', job)}>${t('All parts arrived')}</${Btn}>`;
+    if (!d.parts_ordered) {
+      body = html`<${Cart} j=${j} d=${d}/>`;
+      extra = C ? html`<button type="button" class="moreb" onClick=${() => act('parts_ordered', job)}>${t('I ordered the parts myself')}</button>${more('switch', t('Switch engineer'))}` : html`<button type="button" class="moreb" onClick=${() => act('parts_received', job)}>${t('Everything is already on my bench')}</button>`;
+    } else {
+      title = C ? t('Parts are on their way to {name}', { name }) : t('Waiting for {n} kinds of parts', { n: j.bom.length });
+      body = html`<p>${C ? t('They ship straight to the engineer. The address goes to the shop and the courier only.') : t('Confirm only when everything is on your bench. The build clock of {n} days starts then, so late parts are never your delay.', { n: d.days })}</p>
+        ${!C && html`<div class="row">${arrived}</div>`}${d.cart && html`<${Bought} d=${d}/>`}`;
+      if (C) extra = more('switch', t('Switch engineer'));
+    }
   } else if (s === 'building') {
     title = C ? t('{name} is building', { name: engineer(d.engineer).name }) : t('Build it and hand in the proof');
     body = html`<div class=${'clock' + (d.days_late ? ' late' : '')}><b>${d.paused ? t('Clock paused') : d.days_late ? t('{n} days late', { n: d.days_late }) : left(d.deadline)}</b><span>${d.paused ? d.pause_note : d.days_late ? t('5% of the price goes back to the customer per day, up to 20%') : t('of {n} days', { n: d.days })}</span></div>
@@ -168,7 +172,7 @@ function Work({ j, d }) {
     body = html`<blockquote>${t(c.reason)}<cite>${t('The customer asks for: {x}', { x: c.remedy === 'refund' ? t('a refund') : t('a free rework') })}</cite></blockquote>
       ${c.reply ? html`<blockquote class="reply">${t(c.reply)}<cite>${t('The engineer')}</cite></blockquote>` : !C && html`<${Reply} j=${j}/>`}<${Draw} c=${c}/>`;
   }
-  return html`<section class="card act"><h2>${title}</h2>${body}${extra && html`<div class="more">${extra}</div>`}${F && html`<${F} j=${j} d=${d} done=${() => setOpen(null)}/>`}</section>`;
+  return html`<section class="card act">${title && html`<h2>${title}</h2>`}${body}${extra && html`<div class="more">${extra}</div>`}${F && html`<${F} j=${j} d=${d} done=${() => setOpen(null)}/>`}</section>`;
 }
 export function Draw({ c }) {
   const where = c.block_hash && (c.source === 'testnet' ? t('Bittensor testnet block {n}', { n: num(c.draw_block) }) : t('local random number, testnet was not reachable'));
@@ -251,14 +255,14 @@ function Spec({ j }) {
   const d = current(j), q = d && j.talks[d.engineer]?.quote;
   return html`<section class="card"><h2>${t('What was agreed')}</h2><p>${t(j.brief)}</p><${Skills} list=${j.skills}/><${Files} list=${j.files}/>
     ${!d?.submissions.length && html`<h3>${t('Checks it must pass')}</h3><${Results} checks=${j.checks}/>`}
-    <h3>${t('Parts list')}</h3><div class="scroll"><table class="bom"><tbody>${j.bom.map((b, i) => html`<tr><th>${b.ref}</th><td>${b.part}${q?.bom[i] && !q.bom[i].ok && html`<small class="flag">${t(q.bom[i].note)}</small>`}</td><td class="r">× ${b.qty}</td></tr>`)}</tbody></table></div>
+    <h3>${t('Parts list')}</h3><div class="scroll"><table class="bom"><tbody>${j.bom.map((b, i) => html`<tr><th>${b.ref}</th><td>${b.part}${q?.bom[i] && !q.bom[i].ok && html`<small class="flag">${t(q.bom[i].note)}</small>`}${d?.parts_ordered && d.cart?.lines[i].part && d.cart.lines[i].part.mpn !== b.part && html`<small class="soft">${t('Bought: {x}', { x: d.cart.lines[i].part.mpn })}</small>`}</td><td class="r">× ${b.qty}</td></tr>`)}</tbody></table></div>
     ${d && html`<p class="small">${t('Locked by both sides.')} <code title=${d.spec_hash}>${short(d.spec_hash)}</code></p>`}</section>`;
 }
 
 // -- money and chat ----------------------------------------------------------
 const nameOf = (acc, d) => {
   const kind = acc.split(':')[0];
-  return { escrow: t('Escrow'), bond: t('Bond'), jury: t('Jury fund'), customer: t('Customer'), platform: t('Platform'), burn: t('Burn fund'), juror: t('Juror'), world: t('Outside') }[kind] || engineer(acc)?.name || acc;
+  return { escrow: t('Escrow'), bond: t('Bond'), jury: t('Jury fund'), customer: t('Customer'), platform: t('Platform'), burn: t('Burn fund'), parts: t('Parts shop'), juror: t('Juror'), world: t('Outside') }[kind] || engineer(acc)?.name || acc;
 };
 function Books({ d }) {
   // one line per memo: nine jurors paid at once is one event
@@ -273,6 +277,7 @@ function Money({ d }) {
   const { role } = useApp();
   return html`<section class="card moneyc"><h2>${t('Money')}</h2>
     <dl class="sums"><div class="big"><dt>${t('Held in escrow')}</dt><dd>${money(d.held)}</dd></div><div><dt>${t('Engineer’s bond')}</dt><dd>${money(d.bond)}</dd></div>
+      ${d.parts_ordered && d.cart && html`<div><dt>${t('Parts, paid to the shop')}</dt><dd>${money(d.cart.cents)}</dd></div>`}
       ${d.released > 0 && html`<div><dt>${t('Paid to the engineer')}</dt><dd>${money(d.released - d.fee_paid)}</dd></div>`}${d.late_fee > 0 && html`<div><dt>${t('Returned for lateness')}</dt><dd>${money(d.late_fee)}</dd></div>`}</dl>
     ${d.entries.length > 0 && html`<details><summary>${t('Every movement')}</summary><${Books} d=${d}/></details>`}<p class="simulated">${t('Test money in a real double-entry ledger')}</p></section>`;
 }

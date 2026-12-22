@@ -40,9 +40,9 @@ export function Home() {
 
     <section class="paper"><div class="wrap band"><h2>${t('What is real here, and what is simulated')}</h2>
       <div class="three">
-        <div><h3>${t('Real')}</h3><ul>${['Order states, deadlines, late fees and refunds', 'Double-entry books that balance to the cent', 'Jury draw from testnet blocks, and sealed votes', 'Receipt signatures, checked by the validator code', 'Subnet data on the Network page, read from testnet'].map(x => html`<li>${t(x)}</li>`)}</ul></div>
-        <div><h3>${t('Simulated')}</h3><ul>${['Money: nobody is charged or paid', 'Couriers and parts deliveries', 'All engineers, customers and jurors', 'Exam and rating history of the sample engineers', 'Product and board pictures, which are renders'].map(x => html`<li>${t(x)}</li>`)}</ul></div>
-        <div><h3>${t('Not built yet')}</h3><ul>${['The agent that orders parts in one click', 'Burning alpha on chain when an order closes', 'Device-signed self-tests', 'Appeals against a jury verdict', 'Identity checks and encrypted storage'].map(x => html`<li>${t(x)}</li>`)}</ul></div>
+        <div><h3>${t('Real')}</h3><ul>${['Order states, deadlines, late fees and refunds', 'Double-entry books that balance to the cent', 'Shop part numbers, prices and a Digi-Key cart link', 'Jury draw from testnet blocks, and sealed votes', 'Receipt signatures, checked by the validator code', 'Subnet data on the Network page, read from testnet'].map(x => html`<li>${t(x)}</li>`)}</ul></div>
+        <div><h3>${t('Simulated')}</h3><ul>${['Money: nobody is charged or paid', 'Couriers, parts orders and parts deliveries', 'All engineers, customers and jurors', 'Exam and rating history of the sample engineers', 'Product and board pictures, which are renders'].map(x => html`<li>${t(x)}</li>`)}</ul></div>
+        <div><h3>${t('Not built yet')}</h3><ul>${['Live shop prices, and paying the shop for real', 'Burning alpha on chain when an order closes', 'Device-signed self-tests', 'Appeals against a jury verdict', 'Identity checks and encrypted storage'].map(x => html`<li>${t(x)}</li>`)}</ul></div>
       </div></div></section>
 
     <section class="last"><div class="wrap"><h2>${t('Have a design waiting?')}</h2>
