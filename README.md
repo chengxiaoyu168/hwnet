@@ -6,6 +6,9 @@ Validators keep testing whether each engineer can really do the work.
 
 Entry for the 2026 Bittensor Global Hackathon, track *Build a Subnet*. [中文说明](README.zh.md)
 
+**[Demo video](https://chengxiaoyu168.github.io/hwnet/)** (3 min 47 s, English narration and captions). Money, couriers, jurors and board
+results in it are simulated.
+
 **[Pitch deck](docs/pitch-deck.pdf)** (PDF, 15 slides). The pictures in it are renders, not photos of built boards.
 
 **Status, 22 Dec 2026:** the whole loop runs on a private local chain. The subnet is registered
