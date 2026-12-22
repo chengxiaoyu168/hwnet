@@ -28,6 +28,16 @@ The demo registers a subnet, three miners and a validator, runs two hardware ord
 jury), burns alpha for each, examines the miners over signed HTTP, sets weights, waits for Yuma
 consensus, checks that incentives equal the weights, and has an auditor recheck everything.
 
+## Marketplace page
+
+```bash
+python -m web                 # then open http://localhost:8000
+```
+
+Post a design, filter engineers or have one assigned, then follow one order through quote, escrow, parts,
+hand-in, rework, jury, delivery and receipt. Switch between customer, engineer and juror at the top, and
+between English and Chinese. It needs no wallet and no local chain. Details: [web/README.md](web/README.md).
+
 ## Testnet
 
 ```bash
@@ -77,7 +87,7 @@ public drand beacon), and registration through polkadot.js because SDK 11 requir
 - Device-signed self-tests can be emulated in software. The plan adds video with a fresh code and spot
   checks of returned boards.
 - Missing receipts can only be noticed if customers or engineers send them to validators themselves.
-- Not built yet: web app, parts-ordering agent, device firmware, jury appeals, damaged-parts claims.
+- Not built yet: parts-ordering agent, device firmware, jury appeals, damaged-parts claims.
 
 ## Layout
 
@@ -89,6 +99,7 @@ public drand beacon), and registration through polkadot.js because SDK 11 requir
 | `hwnet/orders.py`, `jury.py` | Order states and escrow books, random jury |
 | `hwnet/chain.py`, `cli.py`, `config.py` | Bittensor SDK calls, commands, every tunable number |
 | `hwnet/deploy.py` | Testnet deployment, one resumable step at a time |
+| `web/` | Marketplace page: matching, leaderboard, order flow, server |
 | `localnet/`, `scripts/` | Local chain, demo |
 | `docs/standard-build.zh.md` | Parts and wiring of the standard board (Chinese) |
 
