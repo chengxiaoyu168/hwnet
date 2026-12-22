@@ -6,6 +6,8 @@ Validators keep testing whether each engineer can really do the work.
 
 Entry for the 2026 Bittensor Global Hackathon, track *Build a Subnet*. [中文说明](README.zh.md)
 
+**[Pitch deck](docs/pitch-deck.pdf)** (PDF, 15 slides). The pictures in it are renders, not photos of built boards.
+
 **Status, 22 Dec 2026:** the whole loop runs on a private local chain. The subnet is registered
 on Bittensor testnet as **NetUID 757** (block 8716551). No weights have been set there yet.
 
