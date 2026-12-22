@@ -73,11 +73,14 @@ def run_validator(a) -> None:
     builds = json.loads(Path(a.builds).read_text()) if a.builds else {}
     receipts = [Receipt(**r) for r in json.loads(Path(a.receipts).read_text())] if a.receipts else []
     urls = dict(u.split("=", 1) for u in a.miner_url)
-    while not a.once and not chain.has_permit(s, a.netuid, w.hotkey.ss58_address):
-        print("waiting for the validator permit; the chain grants it at the next epoch (up to 72 min)", flush=True)
-        time.sleep(300)
+    permitted = a.once
     while True:
         try:
+            if not permitted and not (permitted := chain.has_permit(s, a.netuid, w.hotkey.ss58_address)):
+                print("waiting for the validator permit; the chain grants it at the next epoch (up to 72 min)", flush=True)
+                time.sleep(120)
+                continue
+            print("round started: committing, examining the miners, setting weights", flush=True)
             report = one_round(s, w, v, a.netuid, urls=urls, builds=builds, receipts=receipts)
         except Exception as e:  # a dropped connection must not end an unattended validator
             if a.once:

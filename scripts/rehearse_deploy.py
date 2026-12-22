@@ -24,7 +24,7 @@ import bittensor as bt  # noqa: E402
 from hwnet import chain, deploy  # noqa: E402
 from hwnet.cli import dev_wallet  # noqa: E402
 
-URIS = {deploy.OWNER: "//Alice//hot", deploy.VALIDATOR: "//Validator//hot", **{n: f"//Alice//{n}" for n in deploy.MINERS}}
+URIS = {deploy.OWNER: "//Alice//hot", deploy.VALIDATOR: "//Alice//hw-validator", **{n: f"//Alice//{n}" for n in deploy.MINERS}}
 
 
 def main() -> None:
@@ -63,6 +63,15 @@ def main() -> None:
     t.join()
     assert code == 0, "the validator stopped with an error"
     demo.mine(demo.TEMPO + 2)
+    # a node must run unattended: with a password-locked coldkey, these two still have to work
+    hot = dev_wallet("//Alice", URIS[deploy.VALIDATOR]).hotkey
+    keyless = bt.Wallet(name="locked", hotkey="hot", path=os.getcwd())
+    keyless.create_new_coldkey(coldkey_password="a password nobody types", suppress=True)
+    keyless.hotkey_file.set_keypair(hot, encrypt=False, overwrite=True)
+    keyless = bt.Wallet(name="locked", hotkey="hot", path=os.getcwd())  # forget the unlocked key
+    chain.publish_commitment(s, keyless, f["netuid"], "ab" * 32)
+    assert chain.read_commitment(s, f["netuid"], hot.ss58_address)[0] == "ab" * 32
+    chain.set_weights(s, keyless, f["netuid"], {0: 0.85, 2: 0.15})
     out = deploy.proof(a)
     by_role = {r["role"]: r["incentive"] for r in out["neurons"]}
     assert out["weights"] and by_role["hw-miner-1"] > 0.1 and by_role["hw-miner-3"] == 0
