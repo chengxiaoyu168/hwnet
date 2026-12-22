@@ -1,0 +1,69 @@
+{
+ "network": "test",
+ "netuid": 757,
+ "registered_at_block": 8716551,
+ "read_at_block": 8717293,
+ "read_at_block_hash": "0x19fb22ef47470adb1e9a600495d4ee881b3cf7b7126f36879b9b74cf1daad404",
+ "read_at_utc": "2026-12-22T15:03:02+00:00",
+ "validator_commitment": {
+  "sha256": "fc971c92b92fd46b287f42e5b3dde7ced13e72289a773a63855baadca90baf2e",
+  "block": 8716995
+ },
+ "weights_committed_at_block": 8717003,
+ "revealed_weights": [
+  {
+   "validator_uid": 1,
+   "weights": {
+    "0": 0.85,
+    "2": 0.15
+   }
+  }
+ ],
+ "neurons": [
+  {
+   "uid": 0,
+   "role": "hw-owner",
+   "hotkey": "5GBMJ5sHd9uiviRXHi8ekV1Uonhgh1rYAXqAQx4cPwSZUjmB",
+   "validator_permit": true,
+   "alpha_stake": 213.392374761,
+   "incentive": 0.0,
+   "last_update": 8716551
+  },
+  {
+   "uid": 1,
+   "role": "hw-validator",
+   "hotkey": "5EkF8DVNszDJ23ncQzr8tTxCwA9SGnkhbDvZgK5sLTmEAyMX",
+   "validator_permit": true,
+   "alpha_stake": 280.681539397,
+   "incentive": 0.0,
+   "last_update": 8717003
+  },
+  {
+   "uid": 2,
+   "role": "hw-miner-1",
+   "hotkey": "5EUH3MnjW4zemgAum4cDPZ784Gs2yLEo9rLqNYirNBMXuuyY",
+   "validator_permit": false,
+   "alpha_stake": 0.0,
+   "incentive": 0.0,
+   "last_update": 8716574
+  },
+  {
+   "uid": 3,
+   "role": "hw-miner-2",
+   "hotkey": "5F6vAnhCDySeUpmt2fjvN2tanZrcU1tcRunJpPj22mDrdrUF",
+   "validator_permit": false,
+   "alpha_stake": 0.0,
+   "incentive": 0.0,
+   "last_update": 8716581
+  },
+  {
+   "uid": 4,
+   "role": "hw-miner-3",
+   "hotkey": "5DDMFEMjnM6k5KfiT7MtpWq878xLGHtaTLukUg7GNuaL61Ds",
+   "validator_permit": false,
+   "alpha_stake": 0.0,
+   "incentive": 0.0,
+   "last_update": 8716587
+  }
+ ]
+}
