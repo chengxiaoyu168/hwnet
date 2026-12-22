@@ -5,11 +5,12 @@ import hashlib
 import json
 import re
 from pathlib import Path
+from urllib.parse import parse_qs, urlsplit
 
 import pytest
 from fastapi.testclient import TestClient
 
-from web import matching, seed
+from web import matching, parts, seed
 from web.api import Api
 from web.market import DAY, LocalBeacon, Market, Refused
 from web.matching import Engineer, Record
@@ -88,7 +89,7 @@ def test_small_jobs_keep_a_share_for_newcomers():
 
 def test_samples_are_played_not_painted(m):
     states = {j.id: j.deal.order.state.value for j in m.jobs.values() if j.deal}
-    assert states == {"HW-1042": "closed", "HW-1043": "disputed", "HW-1044": "building", "HW-1045": "submitted"}
+    assert states == {"HW-1042": "closed", "HW-1043": "disputed", "HW-1044": "building", "HW-1045": "submitted", "HW-1046": "funded"}
     assert sum(m.ledger.balance.values()) == 0
 
 
@@ -182,6 +183,111 @@ def test_the_jury_waits_for_a_block_made_after_the_complaint():
     assert len(case.trial.panel) == case.size == 5
 
 
+# -- the parts agent ---------------------------------------------------------
+
+def one(part, qty=1, ref="", note="", pick=None, spares=True):
+    review = [{"ok": not note, "note": note}]
+    return parts.plan([{"ref": ref, "part": part, "qty": qty}], review, {0: pick} if pick else {}, spares)["lines"][0]
+
+
+@pytest.mark.parametrize("text, kind, value, size", [
+    ("4.7 kΩ 0402", "R", 4_700, "0402"), ("4k7 0402", "R", 4_700, "0402"), ("330R", "R", 330, None), ("5.1 kohm 0402 1%", "R", 5_100, "0402"),
+    ("100 nF 0402 X7R", "C", 100_000, "0402"), ("0.1uF/16V/0402", "C", 100_000, "0402"), ("2u2 0603", "C", 2_200_000, "0603"),
+])
+def test_resistors_and_capacitors_are_read_as_people_write_them(text, kind, value, size):
+    got = parts.passive(text)
+    assert (got["kind"], got["size"]) == (kind, size) and got["value"] == pytest.approx(value)
+
+
+def test_other_parts_with_a_value_are_not_taken_for_resistors():
+    assert parts.passive("10k slide potentiometer") is None and one("10k slide potentiometer 0402")["state"] == "missing"
+
+
+def test_a_similar_part_number_is_another_part():
+    assert one("ESP32-S3-WROOM-1-N8")["part"]["mpn"] == "ESP32-S3-WROOM-1-N8"
+    assert one("ESP32-S3-WROOM-1-N16R8")["state"] == one("4960")["state"] == "missing"
+
+
+def test_guesses_wait_for_a_person():
+    x = one("USB-C receptacle, 16 pin")
+    assert x["state"] == "check" and x["asks"]
+    assert one("USB-C receptacle, 16 pin", pick={"sku": x["part"]["sku"]})["state"] == "ready"
+    assert one("4.7 kΩ 0402", 3, "R1, R2")["state"] == "check"  # two places, three pieces
+    assert one("100 nF 0402 C0G")["state"] == "check"  # only X7R on offer
+
+
+def test_out_of_stock_and_too_little_stock_are_passed_over():
+    x = one("2.4 in SPI TFT, ILI9341")
+    assert parts.BY_SKU["1528-1471-ND"]["stock"] == 0 and "1528-1471-ND" not in [o["sku"] for o in x["options"]]
+    assert x["state"] == "check" and x["notes"][0]["args"]["mpn"] == "2478"
+    assert one("10 µF 0805", 2)["part"]["mpn"] == "CC0805KKX5R8BB106"  # two of the cheaper one left, no spares
+    assert one("Capacitive soil probe", 3)["state"] == "missing"
+
+
+def test_the_engineers_change_is_applied_or_raised():
+    assert one("100 nF 0402 X7R", 4, note="Use 0603, the 0402 parts are out of stock.")["part"]["mpn"] == "CC0603KRX7R9BB104"
+    assert one("AMS1117-3.3", note="改用 AP2112K-3.3TRG1")["part"]["mpn"] == "AP2112K-3.3TRG1"
+    unread = one("4.7 kΩ 0402", 2, note="Take a better one")
+    assert unread["state"] == "check" and unread["asks"]
+
+
+def test_quantities_follow_packs_spares_and_price_steps():
+    r = one("4.7 kΩ 0402", 2)["part"]
+    assert (r["units"], r["cents"]) == (10, 23)  # seven would cost 70 cents
+    assert one("4.7 kΩ 0402", 1, spares=False)["part"]["units"] == 1
+    k = one("Kailh hot-swap socket", 21)["part"]
+    assert (k["units"], k["pieces"], k["cents"]) == (2, 40, 990)
+
+
+def test_cart_links_carry_every_part_and_stay_short():
+    bom = [{"ref": f"R{i}", "part": "4.7 kΩ 0402", "qty": 1} for i in range(60)]
+    links = parts.plan(bom)["links"]
+    assert len(links) > 1 and all(len(x) <= parts.CART_LIMIT and x.startswith(parts.CART) for x in links)
+    asked = [parse_qs(urlsplit(x).query) for x in links]
+    assert [q[f"cref{i}"][0] for q in asked for i in range(1, len(q) // 3 + 1)] == [f"R{i}" for i in range(60)]
+    assert parts.plan([{"ref": "X", "part": "nothing known", "qty": 1}])["links"] == []
+
+
+def test_the_catalog_is_complete():
+    for p in parts.CATALOG:
+        assert p["url"].startswith("https://www.digikey.com/") and re.fullmatch(r"2026-\d\d-\d\d", p["read"]), p["sku"]
+        assert p["price"][0][0] == 1 if p["price"] else p["stock"] == 0
+        assert [a for a, _ in p["price"]] == sorted(a for a, _ in p["price"]) and len(parts.BY_SKU) == len(parts.CATALOG)
+
+
+def test_ordering_parts_needs_every_line_settled_and_the_right_total(m):
+    def cart():
+        return next(j for j in m.view("customer")["jobs"] if j["id"] == "HW-1046")["deals"][-1]["cart"]
+
+    def order(cents):
+        m.act("customer", "", "order_parts", {"job": "HW-1046", "cents": cents})
+
+    with pytest.raises(Refused):
+        order(cart()["cents"])  # open lines
+    open_lines = [x for x in cart()["lines"] if x["state"] in ("check", "missing")]
+    assert [x["ref"] for x in open_lines] == ["DS1", "J1", "H1-H4"]
+    with pytest.raises(Refused):
+        m.act("customer", "", "choose_part", {"job": "HW-1046", "line": 3, "sku": "1528-1471-ND"})  # not in stock
+    with pytest.raises(Refused):
+        m.act("engineer", "mei", "choose_part", {"job": "HW-1046", "line": 3, "own": True})  # another engineer
+    m.act("engineer", "sofia", "choose_part", {"job": "HW-1046", "line": 3, "sku": open_lines[0]["options"][1]["sku"]})
+    m.act("customer", "", "choose_part", {"job": "HW-1046", "line": 4, "sku": open_lines[1]["part"]["sku"]})
+    m.act("customer", "", "choose_part", {"job": "HW-1046", "line": 9, "sku": "36-0000-ND", "cents": 61})
+    total, wallet = cart()["cents"], m.ledger.of("customer:you")
+    assert cart()["open"] == 0 and cart()["lines"][9]["part"]["cents"] == 244
+    with pytest.raises(Refused):
+        order(total - 1)
+    with pytest.raises(Refused):
+        m.act("engineer", "sofia", "order_parts", {"job": "HW-1046", "cents": total})
+    order(total)
+    assert m.ledger.of("customer:you") == wallet - total and m.turn(m.jobs["HW-1046"])["who"] == "engineer"
+    for late in ("choose_part", "set_spares", "parts_ordered"):
+        with pytest.raises(Refused):
+            m.act("customer", "", late, {"job": "HW-1046"})
+    m.act("engineer", "sofia", "parts_received", {"job": "HW-1046"})
+    assert cart()["cents"] == total and sum(m.ledger.balance.values()) == 0
+
+
 # -- who sees what -----------------------------------------------------------
 
 def test_strangers_see_the_checks_but_not_the_design(m):
@@ -222,7 +328,7 @@ def test_sample_files_match_their_hashes(m):
 
 
 def words_in_python():
-    for name in ("market", "seed", "api"):
+    for name in ("market", "seed", "api", "parts"):
         for n in ast.walk(ast.parse((ROOT / "web" / f"{name}.py").read_text())):
             if isinstance(n, ast.Call) and getattr(n.func, "id", "") == "T" and isinstance(n.args[0], ast.Constant):
                 yield n.args[0].value
@@ -242,7 +348,8 @@ def words_in_scripts():
 def test_everything_is_translated(m):
     text = (STATIC / "js" / "zh.js").read_text()
     zh = json.loads(text[text.index("{"):text.rindex("}") + 1])
-    shown = {*words_in_python(), *words_in_scripts(), *(c[0] for c in seed.CITIES), *(memo for *_, memo in m.ledger.entries)}
+    shown = {*words_in_python(), *words_in_scripts(), *(c[0] for c in seed.CITIES), *(p["about"] for p in parts.CATALOG),
+             *(f["ask"] for p in parts.CATALOG for f in p.get("fits", []) if "ask" in f), *(memo for *_, memo in m.ledger.entries)}
     assert sorted(w for w in shown if w and w not in zh) == []
     for en, cn in zh.items():
         assert set(re.findall(r"\{\w+\}", en)) == set(re.findall(r"\{\w+\}", cn)), en
