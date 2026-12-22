@@ -1,0 +1,42 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>hwnet demo video</title>
+<meta name="description" content="hwnet is a Bittensor subnet that connects finished hardware designs with engineers who keep proving they can build them.">
+<meta property="og:title" content="hwnet demo video">
+<meta property="og:description" content="Finished designs, built by engineers who keep proving they can.">
+<meta property="og:image" content="https://chengxiaoyu168.github.io/hwnet/media/poster.jpg">
+<style>
+@font-face { font-family: "Red Hat Display"; src: url(media/redhatdisplay.woff2) format("woff2"); font-weight: 300 900; font-display: swap; }
+@font-face { font-family: "Red Hat Text"; src: url(media/redhattext.woff2) format("woff2"); font-weight: 300 700; font-display: swap; }
+* { box-sizing: border-box; margin: 0; }
+:root { color-scheme: dark; }
+body { min-height: 100vh; background: #0a0d09; color: #f2efe6; font: 400 17px/1.55 "Red Hat Text", system-ui, sans-serif; }
+main { width: min(100% - 40px, 1120px, (100vh - 230px) * 16 / 9); min-width: min(100% - 40px, 640px); margin: 0 auto; padding: 36px 0 56px; }
+h1 { font: 500 40px/1.1 "Red Hat Display", system-ui, sans-serif; letter-spacing: -.03em; }
+.lead { margin: 8px 0 24px; color: #c4c9c2; }
+video { display: block; width: 100%; aspect-ratio: 16 / 9; border-radius: 12px; background: #0d1411; }
+video:focus-visible, a:focus-visible { outline: 2px solid #e8935a; outline-offset: 4px; }
+nav { display: flex; flex-wrap: wrap; gap: 8px 28px; margin: 24px 0 20px; }
+a { color: #e8935a; text-underline-offset: 4px; }
+.note { max-width: 68ch; color: #aeb9b3; font-size: 15px; }
+</style>
+</head>
+<body>
+<main>
+<h1>hwnet</h1>
+<p class="lead">Finished designs, built by engineers who keep proving they can. Demo video, 3 min 47 s.</p>
+<video controls playsinline preload="metadata" poster="media/poster.jpg" src="media/hwnet-demo.mp4">
+<a href="media/hwnet-demo.mp4">Open the video file</a>
+</video>
+<nav>
+<a href="https://github.com/chengxiaoyu168/hwnet">Code on GitHub</a>
+<a href="pitch-deck.pdf">Pitch deck (PDF)</a>
+<a href="media/hwnet-demo.mp4">Video file</a>
+</nav>
+<p class="note">Bittensor testnet NetUID 757. Money, couriers, jurors and board results are simulated. The three miners are programs that one person runs on one computer. Pictures of boards are renders, and the voice is synthetic.</p>
+</main>
+</body>
+</html>
