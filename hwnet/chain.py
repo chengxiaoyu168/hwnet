@@ -2,17 +2,31 @@
 
 from __future__ import annotations
 
+import os
+import ssl
+
 import bittensor as bt
+import certifi
 
 from .receipts import Burn
 
 MINER_SHARE = 0.41  # of a subnet's alpha emission, by protocol default
 
 
+def ensure_certificates() -> None:
+    """Python from python.org on macOS ships without root certificates, so every
+    secure connection fails. Fall back to certifi's when the system has none."""
+    paths = ssl.get_default_verify_paths()
+    # the certificate folder can exist and still be empty
+    if not paths.cafile and not (paths.capath and os.listdir(paths.capath)):
+        os.environ.setdefault("SSL_CERT_FILE", certifi.where())
+
+
 def connect(network: str) -> bt.Subtensor:
     """'local', 'test' or a websocket URL. Mainnet is refused on purpose: this is a prototype."""
     if network in ("finney", "main", "mainnet") or "entrypoint-finney" in network:
         raise ValueError("this prototype does not run on mainnet")
+    ensure_certificates()
     return bt.Subtensor(network)
 
 

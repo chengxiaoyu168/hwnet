@@ -62,6 +62,16 @@ python -m hwnet.deploy proof
 
 结果存成 `deploy/proof-编号-区块.json`，里面只有公开信息，可以发给我核对。
 
+## 常见报错
+
+**`CERTIFICATE_VERIFY_FAILED`**：从 python.org 安装的 Mac 版 Python 没有根证书。新版代码会自动处理，先运行 `git pull`。仍然报错时，运行下面的命令再重试：
+
+```bash
+export SSL_CERT_FILE=$(python -m certifi)
+```
+
+**`Not registered`**：名额可能被别人抢先了。运行 `status` 看下一个名额，再运行 `up`。
+
 ## 要如实说明的地方
 
 - 3 个矿工和验证者都在同一台电脑上，属于同一个钱包，矿工是不同水平的程序，不是真人。
