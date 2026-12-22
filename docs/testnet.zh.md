@@ -70,6 +70,10 @@ python -m hwnet.deploy proof
 export SSL_CERT_FILE=$(python -m certifi)
 ```
 
+**`requires python-socks`**：电脑开着 SOCKS 代理（多半是代理软件）。先运行 `git pull`，再运行 `pip install -r requirements.txt`，它会装上缺的组件。
+
+**`Connection dropped`**：连接中断，常见原因是运行途中开关或切换了代理。程序会在 2 分钟后自动重连。运行期间尽量不要切换代理节点。
+
 **`Not registered`**：名额可能被别人抢先了。运行 `status` 看下一个名额，再运行 `up`。
 
 ## 要如实说明的地方
