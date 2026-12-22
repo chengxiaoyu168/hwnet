@@ -1,0 +1,12 @@
+.venv/
+__pycache__/
+.pytest_cache/
+node_modules/
+localnet/genesis.json
+localnet/subtensor.wasm
+out/
+state/
+.env
+*.key
+logs/
+deploy/

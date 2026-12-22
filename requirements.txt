@@ -1,0 +1,6 @@
+bittensor==11.3.16
+fastapi==0.168.4
+httpx==0.29.0
+pytest==9.2.0
+uvicorn==0.58.0
+websockets==16.1.1
