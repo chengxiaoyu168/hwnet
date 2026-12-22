@@ -77,19 +77,19 @@ def run_validator(a) -> None:
     while True:
         try:
             if not permitted and not (permitted := chain.has_permit(s, a.netuid, w.hotkey.ss58_address)):
-                print("waiting for the validator permit; the chain grants it at the next epoch (up to 72 min)", flush=True)
+                print(f"{a.label}: waiting for the validator permit; the chain grants it at the next epoch (up to 72 min)", flush=True)
                 time.sleep(120)
                 continue
-            print("round started: committing, examining the miners, setting weights", flush=True)
+            print(f"{a.label}: round started: committing, examining the miners, setting weights", flush=True)
             report = one_round(s, w, v, a.netuid, urls=urls, builds=builds, receipts=receipts)
         except Exception as e:  # a dropped connection must not end an unattended validator
             if a.once:
                 raise
-            print(f"round failed, trying again in 2 minutes: {type(e).__name__}: {e}", flush=True)
+            print(f"{a.label}: round failed, trying again in 2 minutes: {type(e).__name__}: {e}", flush=True)
             time.sleep(120)
             s = chain.connect(a.network)
             continue
-        print(json.dumps({"round": report["round"], "weights": report["weights"], "rejected": report["rejected_receipts"]}), flush=True)
+        print(json.dumps({"validator": a.label, "round": report["round"], "weights": report["weights"], "rejected": report["rejected_receipts"]}), flush=True)
         if a.once:
             return
         time.sleep(report["tempo"] * 12)
@@ -140,6 +140,7 @@ def main() -> None:
     v = add("validator", run_validator)
     keys(v)
     v.add_argument("--state", help="folder for this validator's state; never share one between chains")
+    v.add_argument("--label", default="validator", help="name shown in the output")
     v.add_argument("--builds", help="JSON file: hotkey -> standard-build score")
     v.add_argument("--receipts", help="JSON file: list of signed order receipts")
     v.add_argument("--miner-url", action="append", default=[], metavar="HOTKEY=URL", help="reach this miner here instead of its on-chain address (repeatable)")

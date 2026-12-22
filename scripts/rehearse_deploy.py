@@ -50,6 +50,23 @@ def main() -> None:
     deploy.up(a, wallet_of, register)
     assert len(asked) == first, "running `up` again must not send anything"
 
+    # as on testnet: the owner's hotkey holds most of the stake, so it has to vote as well
+    chain.send(s, bt.AddStake(hotkey_ss58=hotkeys[deploy.OWNER], netuid=f["netuid"], amount_tao=1000, slippage_protection=False), wallet_of("", deploy.OWNER))
+
+    # a node must run unattended: with a password-locked coldkey, these two still have to work
+    hot = dev_wallet("//Alice", URIS[deploy.VALIDATOR]).hotkey
+    keyless = bt.Wallet(name="locked", hotkey="hot", path=os.getcwd())
+    keyless.create_new_coldkey(coldkey_password="a password nobody types", suppress=True)
+    keyless.hotkey_file.set_keypair(hot, encrypt=False, overwrite=True)
+    keyless = bt.Wallet(name="locked", hotkey="hot", path=os.getcwd())  # forget the unlocked key
+    chain.publish_commitment(s, keyless, f["netuid"], "ab" * 32)
+    assert chain.read_commitment(s, f["netuid"], hot.ss58_address)[0] == "ab" * 32
+    chain.set_weights(s, keyless, f["netuid"], {0: 0.85, 2: 0.15})
+    demo.mine(demo.TEMPO + 2)
+    before = {n.uid: n.incentive for n in s.subnets.metagraph(f["netuid"])}
+    print(f"only the smaller validator votes: incentives {before}")
+    assert max(before.values()) == 0, "expected no consensus here"
+
     stop = threading.Event()
 
     def blocks():  # a real network makes blocks by itself
@@ -63,15 +80,6 @@ def main() -> None:
     t.join()
     assert code == 0, "the validator stopped with an error"
     demo.mine(demo.TEMPO + 2)
-    # a node must run unattended: with a password-locked coldkey, these two still have to work
-    hot = dev_wallet("//Alice", URIS[deploy.VALIDATOR]).hotkey
-    keyless = bt.Wallet(name="locked", hotkey="hot", path=os.getcwd())
-    keyless.create_new_coldkey(coldkey_password="a password nobody types", suppress=True)
-    keyless.hotkey_file.set_keypair(hot, encrypt=False, overwrite=True)
-    keyless = bt.Wallet(name="locked", hotkey="hot", path=os.getcwd())  # forget the unlocked key
-    chain.publish_commitment(s, keyless, f["netuid"], "ab" * 32)
-    assert chain.read_commitment(s, f["netuid"], hot.ss58_address)[0] == "ab" * 32
-    chain.set_weights(s, keyless, f["netuid"], {0: 0.85, 2: 0.15})
     out = deploy.proof(a)
     by_role = {r["role"]: r["incentive"] for r in out["neurons"]}
     assert out["weights"] and by_role["hw-miner-1"] > 0.1 and by_role["hw-miner-3"] == 0

@@ -190,7 +190,13 @@ def status(a) -> None:
 
 
 def run(a, keys=None) -> int:
-    """Miners listen on 127.0.0.1 only; the validator is told where they are."""
+    """Miners listen on 127.0.0.1 only; the validators are told where they are.
+
+    The owner's hotkey validates too. The chain settles rewards by stake majority,
+    and an owner hotkey that holds most of the stake but never sets weights blocks
+    consensus: every incentive stays zero. Each validator keeps its own secret and
+    its own exams.
+    """
     rec = load_record(a.network)
     if not rec:
         raise SystemExit("Run `up` first.")
@@ -199,24 +205,28 @@ def run(a, keys=None) -> int:
     keys = keys or (lambda name: ["--wallet", a.wallet, "--hotkey", name])
     logs = Path("logs")
     logs.mkdir(exist_ok=True)
-    miners, urls = [], []
+    miners, validators, urls = [], [], []
     try:
         for i, (name, solver) in enumerate(MINERS.items()):
             port = FIRST_PORT + i
             log = open(logs / f"{name}.log", "a")
             miners.append(subprocess.Popen(
                 [*base, "miner", *common, *keys(name), "--solver", solver, "--host", "127.0.0.1", "--port", str(port),
-                 "--validator", rec["hotkeys"][VALIDATOR]], stdout=log, stderr=log))
+                 "--validator", rec["hotkeys"][VALIDATOR], "--validator", rec["hotkeys"][OWNER]], stdout=log, stderr=log))
             urls += ["--miner-url", f"{rec['hotkeys'][name]}=http://127.0.0.1:{port}"]
         time.sleep(3)
         if any(m.poll() is not None for m in miners):
             raise SystemExit("A miner did not start; see logs/.")
-        return subprocess.call([*base, "validator", *common, *keys(VALIDATOR), "--bootstrap", *urls, *(["--once"] if a.once else [])])
+        state = f"state/{record_path(a.network).stem}-{rec['netuid']}"
+        for name, folder in ((VALIDATOR, state), (OWNER, f"{state}-owner")):
+            validators.append(subprocess.Popen(
+                [*base, "validator", *common, *keys(name), "--label", name, "--state", folder, "--bootstrap", *urls, *(["--once"] if a.once else [])]))
+        return max(v.wait() for v in validators)
     except KeyboardInterrupt:
         return 0
     finally:
-        for m in miners:
-            m.terminate()
+        for p in (*validators, *miners):
+            p.terminate()
 
 
 def proof(a) -> dict:
