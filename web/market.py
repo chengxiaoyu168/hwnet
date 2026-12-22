@@ -24,7 +24,7 @@ from hwnet.jury import VERDICTS, Juror, Trial, draw, seal
 from hwnet.orders import DAY, IllegalMove, Ledger, Order, State, bps
 from hwnet.receipts import Receipt, accept_receipts, order_quality
 
-from . import matching
+from . import matching, parts
 from .matching import Engineer, Record
 
 CUSTOMER = "customer:you"
@@ -109,6 +109,9 @@ class Deal:
     submissions: list[dict] = field(default_factory=list)
     cases: list[Case] = field(default_factory=list)
     milestone_ask: int | None = None
+    picks: dict[int, dict] = field(default_factory=dict)  # what was settled per line of the parts list
+    spares: bool = True
+    parts: dict | None = None  # the cart as it was ordered
     parts_ordered: float | None = None
     pause_note: str = ""
     rework_note: str = ""
@@ -207,9 +210,9 @@ class Market:
         return self.frozen if self.frozen is not None else time.time() + self.skip
 
     ACTIONS = {
-        "customer": {"post_job", "open_design", "auto_assign", "say", "accept_quote", "fund", "parts_ordered", "add_extra",
+        "customer": {"post_job", "open_design", "auto_assign", "say", "accept_quote", "fund", "choose_part", "set_spares", "order_parts", "parts_ordered", "add_extra",
                      "sign_milestone", "approve", "request_rework", "open_dispute", "confirm", "rate", "switch_engineer", "cancel_late"},
-        "engineer": {"ask", "say", "decline", "quote", "parts_received", "pause", "resume", "propose_milestone", "submit",
+        "engineer": {"ask", "say", "decline", "quote", "choose_part", "parts_received", "pause", "resume", "propose_milestone", "submit",
                      "accept_rework", "ship", "reply_case", "set_online", "set_address"},
         "juror": {"vote"},
         "demo": {"skip_days", "deliver", "play_next", "join"},
@@ -455,10 +458,66 @@ class Market:
         d.order.fund(who, self.now)
         self.log(job, T("Payment held in escrow, engineer's bond taken"))
 
-    def do_parts_ordered(self, who, job) -> None:
-        job, d = self._deal(job, who)
+    def cart(self, job: Job, d: Deal) -> dict:
+        """What the parts agent would buy now, or what it bought."""
+        return d.parts or parts.plan(job.bom, job.talks[d.order.engineer].quote["bom"], d.picks, d.spares)
+
+    def _buying(self, job_id, who: str) -> tuple[Job, Deal]:
+        job, d = self._deal(job_id, who)
         if d.order.state is not State.FUNDED:
             raise Refused(T("Parts are ordered after the payment is held."))
+        if d.parts_ordered is not None:
+            raise Refused(T("The parts are already ordered."))
+        return job, d
+
+    def do_choose_part(self, who, job, line=0, sku="", cents=None, own=False, need=None) -> None:
+        """Settle one line: take a suggestion, type a shop number with its price, or bring the part yourself.
+        With none of these the line goes back to the agent. Either side may do it. The customer pays, the engineer knows what fits."""
+        job, d = self._buying(job, who)
+        line = whole(line, 0, len(job.bom) - 1, T("This line is not on the parts list."))
+        pick = {"by": self.customers[who]["name"] if who == job.customer else self._name(who)}
+        if need is not None:
+            pick["need"] = whole(need, 1, 100_000, T("Part quantities must be whole numbers."))
+        sku = clean(sku, 60)
+        if own is True:
+            pick["own"] = True
+        elif cents is not None:
+            if not sku:
+                raise Refused(T("Enter the shop's part number."))
+            pick["typed"] = {"sku": sku, "cents": whole(cents, 1, 1_000_000, T("The price per piece must be between $0.01 and $10,000."))}
+        elif sku:
+            if sku not in {o["sku"] for o in self.cart(job, d)["lines"][line]["options"]}:
+                raise Refused(T("This part is not among the suggestions."))
+            pick["sku"] = sku
+        if len(pick) > 1:
+            d.picks[line] = pick
+        else:
+            d.picks.pop(line, None)  # back to what the agent suggests
+
+    def do_set_spares(self, who, job, on=True) -> None:
+        _, d = self._buying(job, who)
+        d.spares = on is True
+
+    def do_order_parts(self, who, job, cents=0) -> None:
+        """Pay for the cart the customer has just seen. The shop is simulated: nothing is bought."""
+        job, d = self._buying(job, who)
+        cart = self.cart(job, d)
+        if cart["open"]:
+            raise Refused(T("Some parts still need a decision."))
+        if not cart["cents"]:
+            raise Refused(T("There is nothing to order in this cart."))
+        if cents != cart["cents"]:
+            raise Refused(T("The cart has changed. Check the total again."))
+        self.ledger.move(who, f"parts:{d.order.id}", cents, T("parts bought for the customer"))
+        d.parts, d.parts_ordered = cart, self.now
+        bought = [x for x in cart["lines"] if x["part"]]
+        self.log(job, T("Parts agent ordered {n} kinds of parts for {cents} (simulated)"), n=len(bought), cents=cents)
+        if settled := [f"{x['ref']} {x['part']['mpn']}".strip() for x in bought if x["asks"] or x["change"] or x["i"] in d.picks]:
+            self.note(job, d.order.engineer, T("Parts are ordered. Settled by hand: {list}."), list=", ".join(settled))
+
+    def do_parts_ordered(self, who, job) -> None:
+        """The customer bought them without the agent."""
+        job, d = self._buying(job, who)
         d.parts_ordered = self.now
         self.log(job, T("Customer ordered the parts to the engineer's address"))
 
@@ -739,6 +798,8 @@ class Market:
             if d.rating is None:
                 return {"who": "customer", "text": T("Rate the work")}
             return {"who": "time" if o.state is State.ACCEPTED else "nobody", "text": T("The last 10% is released when the dispute window closes") if o.state is State.ACCEPTED else T("Finished")}
+        if o.state is State.FUNDED and d.parts_ordered is None:
+            return {"who": "customer", "engineer": eng, "text": T("Order the parts")}
         who, text = {
             State.AGREED: ("customer", T("Pay into escrow")),
             State.FUNDED: ("engineer", T("Confirm that all parts arrived")),
@@ -766,7 +827,15 @@ class Market:
                 self.do_accept_quote(c, job.id, eng)
             return
         o = d.order
-        if o.state is State.DISPUTED:
+        if o.state is State.FUNDED and d.parts_ordered is None:
+            for x in self.cart(job, d)["lines"]:
+                if x["state"] in ("check", "missing"):
+                    self.do_choose_part(c, job.id, x["i"], x["part"]["sku"] if x["part"] else "", own=not x["part"])
+            if total := self.cart(job, d)["cents"]:
+                self.do_order_parts(c, job.id, total)
+            else:
+                self.do_parts_ordered(c, job.id)
+        elif o.state is State.DISPUTED:
             if d.cases[-1].trial is None:
                 raise Refused(T("Waiting for the block that draws the jury"))
             self.do_vote(who, job.id, self._simulated_vote(d.cases[-1], d.cases[-1].seat))
@@ -838,12 +907,13 @@ class Market:
             "cases": [self._case_view(job, d, c, role) for c in d.cases],
         }
         if role != "juror":
-            keys = {o.held, o.bond_account, f"jury:{o.id}"}
+            keys = {o.held, o.bond_account, f"jury:{o.id}", f"parts:{o.id}"}
             entries = [{"at": at, "from": s, "to": t, "cents": c, "memo": m} for at, (s, t, c, m) in zip(self.ledger.times, self.ledger.entries) if s in keys or t in keys]
             out.update({
                 "engineer": o.engineer, "split": self.split(o.total), "held": self.ledger.of(o.held), "bond": self.ledger.of(o.bond_account), "released": o.released,
                 "fee_paid": o.fee_paid, "burn_due": o.burn_due, "switch_pays": self._switch_preview(o), "entries": entries,
-                "spec_hash": o.spec_hash, "rating": d.rating, "review": d.review, "receipt": d.receipt,
+                "cart": self.cart(job, d) if d.parts or (o.state is State.FUNDED and d.parts_ordered is None) else None,
+                "settled": {i: p["by"] for i, p in d.picks.items()}, "spec_hash": o.spec_hash, "rating": d.rating, "review": d.review, "receipt": d.receipt,
             })
         return out
 
@@ -867,7 +937,7 @@ class Market:
             return {**base, "talks": {who: self._talk_view(job, who)} if talk else {}}
         mine = [x for x in job.deals if own or x.order.engineer == who]
         base.update({
-            "brief": job.brief, "bom": job.bom, "files": [self.files[f] for f in job.files], "turn": self.turn(job), "events": job.events if own or d else [],
+            "brief": job.brief, "bom": job.bom, "estimate": parts.plan(job.bom) if d is None else None, "files": [self.files[f] for f in job.files], "turn": self.turn(job), "events": job.events if own or d else [],
             "talks": {i: self._talk_view(job, i) for i in job.talks if own or i == who}, "deals": [self._deal_view(job, x, role) for x in mine],
         })
         return base
