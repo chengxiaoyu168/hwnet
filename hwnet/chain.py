@@ -109,12 +109,18 @@ def tempo_info(s: bt.Subtensor, netuid: int) -> tuple[int, int]:
 
 
 def publish_commitment(s: bt.Subtensor, wallet, netuid: int, value: str) -> None:
-    send(s, bt.SetChannelCommitment(netuid=netuid, data=value, hotkey_ss58=wallet.hotkey.ss58_address), wallet)
+    """Signed by the hotkey: the SDK's channel commitment would need the coldkey, so an
+    unattended validator would stop at a password prompt every time."""
+    data = value.encode()
+    call = bt.calls.Commitments.set_commitment(netuid=netuid, info={"fields": [[{f"Raw{len(data)}": data}]]})
+    result = s.submit_call(call, wallet, signer="hotkey")
+    if not result.success:
+        raise RuntimeError(f"publishing the commitment failed: {result.message}")
 
 
 def read_commitment(s: bt.Subtensor, netuid: int, hotkey: str, block: int | None = None) -> tuple[str, int] | None:
     """(value, block it was made in), as of ``block``."""
-    c = s.at(block).identity.channel_commitment(netuid, hotkey_ss58=hotkey)
+    c = s.at(block).identity.commitment(netuid, hotkey)
     return (c.data, c.block) if c else None
 
 
