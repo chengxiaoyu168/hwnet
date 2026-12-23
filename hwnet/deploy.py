@@ -4,6 +4,8 @@
     python -m hwnet.deploy up     --wallet my-wallet    create hotkeys, register, stake
     python -m hwnet.deploy run    --wallet my-wallet    three miners and the validator on this machine
     python -m hwnet.deploy proof                      read the weights back from the chain
+    python -m hwnet.deploy add-miner --wallet my-wallet --miner-wallet my-miner
+                                                      a miner on its own coldkey, which the chain really pays
 
 Every transaction shows its cost and asks first. ``up`` looks at the chain before
 each step, so running it again after a failure never pays twice. Secrets stay in
@@ -26,6 +28,7 @@ from . import chain
 
 OWNER, VALIDATOR = "hw-owner", "hw-validator"
 MINERS = {"hw-miner-1": "expert", "hw-miner-2": "novice", "hw-miner-3": "guesser"}
+EXTRA_MINER, EXTRA_SOLVER = "hw-miner-4", "expert"
 FIRST_PORT = 8101
 S = bt.storage.SubtensorModule
 
@@ -183,8 +186,56 @@ def up(a, wallet_of=lambda name, hotkey: bt.Wallet(name=name, hotkey=hotkey), re
     return f
 
 
+def make_miner_wallet(name: str):
+    """A throwaway testnet wallet. It gets no password, and its mnemonic is not printed,
+    because terminal output is easily pasted into a chat. The wallet file is the only copy."""
+    w = bt.Wallet(name=name, hotkey=EXTRA_MINER)
+    if not w.coldkeypub_file.exists_on_device():
+        w.create_new_coldkey(use_password=False, overwrite=False, suppress=True)
+        print(f"created wallet {name}: {w.coldkeypub.ss58_address} (testnet only, no password)")
+    if hotkey_address(name, EXTRA_MINER) is None:
+        w.create_new_hotkey(use_password=False, overwrite=False, suppress=True)
+    return bt.Wallet(name=name, hotkey=EXTRA_MINER)
+
+
+def add_miner(a, wallet_of=lambda name, hotkey: bt.Wallet(name=name, hotkey=hotkey), make=make_miner_wallet, register=register_neuron) -> None:
+    """Register one more miner on a coldkey of its own.
+
+    The chain burns the miner share of every hotkey on the subnet owner's coldkey,
+    so the miners made by `up` never receive alpha. This one does.
+    """
+    rec = load_record(a.network)
+    if not rec:
+        raise SystemExit("Run `up` first.")
+    if a.miner_wallet == a.wallet:
+        raise SystemExit("--miner-wallet must be a different wallet: the chain does not pay miners on the subnet owner's coldkey.")
+    known = rec.get("extra_miner")
+    if known and known["wallet"] != a.miner_wallet:
+        raise SystemExit(f"{EXTRA_MINER} already exists in wallet {known['wallet']}.")
+    s, netuid = chain.connect(a.network), rec["netuid"]
+    miner = make(a.miner_wallet)
+    cold, hot = miner.coldkeypub.ss58_address, miner.hotkey.ss58_address
+    if cold == rec["coldkey"]:
+        raise SystemExit("This wallet has the subnet owner's coldkey; the chain would not pay it.")
+    uid_of = lambda: next((n.uid for n in s.subnets.metagraph(netuid) if n.hotkey == hot), None)
+    if uid_of() is None:
+        price = s.subnets.burn(netuid).tao
+        need, budget = price * 1.1 + 0.05, round(price * 1.1 + 0.1, 4)  # the rest covers transaction fees
+        if s.balances.balance(cold).tao < need:
+            ask(f"Send {budget} test TAO from {a.wallet} to {a.miner_wallet} ({cold})?")
+            chain.send(s, bt.Transfer(dest_ss58=cold, amount_tao=budget), wallet_of(a.wallet, OWNER))
+        ask(f"Register {EXTRA_MINER} on NetUID {netuid} for about {price} test TAO, paid by {a.miner_wallet}?")
+        register(s, miner, netuid, hot, price)
+        if uid_of() is None:
+            raise SystemExit("Sent, but the miner is not visible yet. Wait a minute, then run the same command again.")
+    save_record(a.network, {"extra_miner": {"wallet": a.miner_wallet, "hotkey": hot}})
+    print(f"{EXTRA_MINER} is UID {uid_of()}. Now restart `run`: press Ctrl+C in its window, then start it again.")
+
+
 def status(a) -> None:
     hotkeys = {n: hotkey_address(a.wallet, n) for n in (OWNER, VALIDATOR, *MINERS)}
+    if extra := load_record(a.network).get("extra_miner"):
+        hotkeys[EXTRA_MINER] = extra["hotkey"]
     cold = a.coldkey or bt.Wallet(name=a.wallet).coldkeypub.ss58_address
     show(facts(chain.connect(a.network), cold, hotkeys), a.network)
 
@@ -202,18 +253,21 @@ def run(a, keys=None) -> int:
         raise SystemExit("Run `up` first.")
     base = [sys.executable, "-m", "hwnet.cli"]
     common = ["--network", a.network, "--netuid", str(rec["netuid"])]
-    keys = keys or (lambda name: ["--wallet", a.wallet, "--hotkey", name])
+    solvers, addresses, wallets = dict(MINERS), dict(rec["hotkeys"]), {}
+    if extra := rec.get("extra_miner"):
+        solvers[EXTRA_MINER], addresses[EXTRA_MINER], wallets[EXTRA_MINER] = EXTRA_SOLVER, extra["hotkey"], extra["wallet"]
+    keys = keys or (lambda name: ["--wallet", wallets.get(name, a.wallet), "--hotkey", name])
     logs = Path("logs")
     logs.mkdir(exist_ok=True)
     miners, validators, urls = [], [], []
     try:
-        for i, (name, solver) in enumerate(MINERS.items()):
+        for i, (name, solver) in enumerate(solvers.items()):
             port = FIRST_PORT + i
             log = open(logs / f"{name}.log", "a")
             miners.append(subprocess.Popen(
                 [*base, "miner", *common, *keys(name), "--solver", solver, "--host", "127.0.0.1", "--port", str(port),
                  "--validator", rec["hotkeys"][VALIDATOR], "--validator", rec["hotkeys"][OWNER]], stdout=log, stderr=log))
-            urls += ["--miner-url", f"{rec['hotkeys'][name]}=http://127.0.0.1:{port}"]
+            urls += ["--miner-url", f"{addresses[name]}=http://127.0.0.1:{port}"]
         time.sleep(3)
         if any(m.poll() is not None for m in miners):
             raise SystemExit("A miner did not start; see logs/.")
@@ -236,6 +290,8 @@ def proof(a) -> dict:
         raise SystemExit("Run `up` first.")
     s, n = chain.connect(a.network), rec["netuid"]
     names = {v: k for k, v in rec["hotkeys"].items()}
+    if extra := rec.get("extra_miner"):
+        names[extra["hotkey"]] = EXTRA_MINER
     neurons = list(s.subnets.metagraph(n))
     rows = [{"uid": x.uid, "hotkey": x.hotkey, "role": names.get(x.hotkey, "other"), "permit": bool(x.validator_permit), "incentive": float(x.incentive), "dividends": float(x.dividends), "alpha_stake": float(x.alpha_stake.amount)} for x in neurons]
     weights = [w if isinstance(w, dict) else getattr(w, "__dict__", str(w)) for w in _weight_rows(s, n)]
@@ -261,7 +317,7 @@ def _weight_rows(s, netuid: int) -> list:
 def main() -> None:
     p = argparse.ArgumentParser(prog="hwnet.deploy")
     sub = p.add_subparsers(required=True)
-    for name, fn in (("status", status), ("up", up), ("run", run), ("proof", proof)):
+    for name, fn in (("status", status), ("up", up), ("run", run), ("proof", proof), ("add-miner", add_miner)):
         c = sub.add_parser(name)
         c.set_defaults(fn=fn, hotkeys=None)
         c.add_argument("--network", default="test")
@@ -272,6 +328,8 @@ def main() -> None:
         if name == "up":
             c.add_argument("--max-cost", type=float, default=1.5, help="most test TAO to pay for the subnet")
             c.add_argument("--stake", type=float, default=10.0, help="test TAO to stake on the validator")
+        if name == "add-miner":
+            c.add_argument("--miner-wallet", required=True, help="another wallet name; created if it does not exist")
         if name == "run":
             c.add_argument("--once", action="store_true", help="one round, then stop")
     a = p.parse_args()

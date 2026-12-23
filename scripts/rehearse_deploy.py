@@ -24,7 +24,7 @@ import bittensor as bt  # noqa: E402
 from hwnet import chain, deploy  # noqa: E402
 from hwnet.cli import dev_wallet  # noqa: E402
 
-URIS = {deploy.OWNER: "//Alice//hot", deploy.VALIDATOR: "//Alice//hw-validator", **{n: f"//Alice//{n}" for n in deploy.MINERS}}
+URIS = {deploy.OWNER: "//Alice//hot", deploy.VALIDATOR: "//Alice//hw-validator", **{n: f"//Alice//{n}" for n in (*deploy.MINERS, deploy.EXTRA_MINER)}}
 
 
 def main() -> None:
@@ -34,7 +34,7 @@ def main() -> None:
     os.environ["PYTHONPATH"] = str(demo.ROOT)
     asked = []
     builtins.input = lambda q="": (asked.append(q), print(q + "y"), "y")[-1]
-    hotkeys = {n: dev_wallet("//Alice", u).hotkey.ss58_address for n, u in URIS.items()}
+    hotkeys = {n: dev_wallet("//Alice", u).hotkey.ss58_address for n, u in URIS.items() if n != deploy.EXTRA_MINER}
     a = argparse.Namespace(network=demo.URL, wallet="alice", hotkeys=hotkeys, max_cost=1e9, stake=100.0, once=True)
     wallet_of = lambda _name, hotkey: dev_wallet("//Alice", URIS[hotkey])
 
@@ -49,6 +49,15 @@ def main() -> None:
     demo.mine(demo.TEMPO + 2)
     deploy.up(a, wallet_of, register)
     assert len(asked) == first, "running `up` again must not send anything"
+
+    # a miner on its own coldkey, funded by the owner's
+    extra = dev_wallet("//PaidMiner", URIS[deploy.EXTRA_MINER])
+    b = argparse.Namespace(**vars(a), miner_wallet="paid")
+    register_extra = lambda *_: demo.node("prepare.mjs", str(f["netuid"]), "0", f"//PaidMiner={URIS[deploy.EXTRA_MINER]}")
+    for sent in (2, 2):  # the second call finds everything done and sends nothing
+        deploy.add_miner(b, wallet_of, lambda _: extra, register_extra)
+        assert len(asked) == first + sent
+    print(f"left in the miner's wallet: {s.balances.balance(extra.coldkeypub.ss58_address)}")
 
     # as on testnet: the owner's hotkey holds most of the stake, so it has to vote as well
     chain.send(s, bt.AddStake(hotkey_ss58=hotkeys[deploy.OWNER], netuid=f["netuid"], amount_tao=1000, slippage_protection=False), wallet_of("", deploy.OWNER))
@@ -75,15 +84,17 @@ def main() -> None:
 
     t = threading.Thread(target=blocks, daemon=True)
     t.start()
-    code = deploy.run(a, keys=lambda name: ["--dev", "//Alice", URIS[name]])
+    code = deploy.run(a, keys=lambda name: ["--dev", "//PaidMiner" if name == deploy.EXTRA_MINER else "//Alice", URIS[name]])
     stop.set()
     t.join()
     assert code == 0, "the validator stopped with an error"
     demo.mine(demo.TEMPO + 2)
     out = deploy.proof(a)
     by_role = {r["role"]: r["incentive"] for r in out["neurons"]}
-    assert out["weights"] and by_role["hw-miner-1"] > 0.1 and by_role["hw-miner-3"] == 0
-    print(f"REHEARSAL PASSED, {first} confirmations asked, evidence in {os.getcwd()}")
+    held = {r["role"]: r["alpha_stake"] for r in out["neurons"]}
+    assert out["weights"] and by_role["hw-miner-1"] > 0.05 and by_role["hw-miner-3"] == 0
+    assert held[deploy.EXTRA_MINER] > 0 and held["hw-miner-1"] == 0, "only the miner on its own coldkey is paid"
+    print(f"REHEARSAL PASSED, {len(asked)} confirmations asked, evidence in {os.getcwd()}")
 
 
 if __name__ == "__main__":
