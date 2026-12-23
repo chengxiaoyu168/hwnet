@@ -5,6 +5,7 @@ from __future__ import annotations
 from .market import Market, Refused
 from .matching import CRITERIA
 from .seed import CITIES, DISPLAY, fill
+from .trial import replay
 
 
 class Api:
@@ -23,6 +24,8 @@ class Api:
                 return {"found": self.market.find(**args)}
             if name == "split":
                 return self.market.split(int(args["price"]))
+            if name == "exam":
+                return replay(**args)
             if name == "file":
                 return {"id": self.market.add_file(**args)}
             if name == "setup":

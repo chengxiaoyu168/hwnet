@@ -1,0 +1,10 @@
+Desk display, wiring notes (sample file)
+
+USB-C 5 V  -> U2 (3.3 V regulator) VIN
+U2 VOUT    -> 3V3 rail, test point TP1
+U1 GPIO8   -> SDA, 4.7 k pull-up to 3V3 (R3)
+U1 GPIO9   -> SCL, 4.7 k pull-up to 3V3 (R4)
+U1 GPIO10  -> LCD CS     U1 GPIO11 -> LCD MOSI
+U1 GPIO12  -> LCD SCK    U1 GPIO13 -> LCD DC
+U3 (SHT31) on the I2C bus, address 0x44
+Keep the antenna end of U1 clear of copper and screws.

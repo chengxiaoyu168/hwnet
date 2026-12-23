@@ -1,6 +1,7 @@
 """The marketplace page: matching, the order flow, who sees what, translation, and the server."""
 
 import ast
+import base64
 import hashlib
 import json
 import re
@@ -10,7 +11,8 @@ from urllib.parse import parse_qs, urlsplit
 import pytest
 from fastapi.testclient import TestClient
 
-from web import matching, parts, seed
+from hwnet import diagnosis
+from web import matching, parts, seed, trial
 from web.api import Api
 from web.market import DAY, LocalBeacon, Market, Refused
 from web.matching import Engineer, Record
@@ -328,7 +330,7 @@ def test_sample_files_match_their_hashes(m):
 
 
 def words_in_python():
-    for name in ("market", "seed", "api", "parts"):
+    for name in ("market", "seed", "api", "parts", "trial"):
         for n in ast.walk(ast.parse((ROOT / "web" / f"{name}.py").read_text())):
             if isinstance(n, ast.Call) and getattr(n.func, "id", "") == "T" and isinstance(n.args[0], ast.Constant):
                 yield n.args[0].value
@@ -416,3 +418,32 @@ def test_the_saved_chain_reading_knows_every_node_and_who_is_paid():
     n = json.loads((STATIC / "network.json").read_text())
     assert all(x["name"] for x in n["neurons"])
     assert [x["name"] for x in n["neurons"] if x["role"] == "miner" and not x["burned"]] == ["hw-miner-4"]
+
+
+# -- the trial for outside engineers -----------------------------------------
+
+SEED = "5a" * 16
+
+
+def test_the_trial_exam_is_the_validators_exam(web):
+    def exam(**kw):
+        return web.post("/api/exam", json={"seed": SEED, **kw}, headers=SID).json()
+
+    task = diagnosis.generate(bytes.fromhex(SEED))
+    first = exam(measured=["vV5"])
+    assert first["parts"] == task.public()["parts"] and "result" not in first and "fault" not in first
+    assert first["history"][0]["reading"] == task.measure(diagnosis.Measurement("voltage", "V5"))
+    right = exam(measured=["vV5"], answer=[task.fault.part, task.fault.type])["result"]
+    assert right["score"] == diagnosis.grade(task, {"part": task.fault.part, "fault": task.fault.type}, 1) == 0.98
+    for bad in ({"measured": ["vV5"] * 11}, {"measured": ["x"]}, {"measured": ["vNOPE"]}, {"seed": "zz"}, {"answer": ["R1"]}):
+        assert exam(**bad)["error"], bad
+
+
+def test_a_reply_is_scored_again_from_what_was_done():
+    task = diagnosis.generate(bytes.fromhex(SEED))
+    record = {"boards": [{"seed": SEED, "measured": ["vV5", "vV3V3"], "answer": [task.fault.part, task.fault.type], "seconds": 61, "score": 7}], "walk": 4, "answers": {"work": "电源板"}}
+    code = base64.urlsafe_b64encode(json.dumps(record).encode()).decode().rstrip("=")
+    got = trial.read(f"hello\nhwnet-trial-1:{code}\nbye")
+    assert got["boards"][0]["result"]["score"] == 0.96 and got["answers"]["work"] == "电源板"
+    with pytest.raises(ValueError):
+        trial.read("nothing here")

@@ -15,7 +15,7 @@ import zipfile
 from pathlib import Path
 
 ROOT = Path(__file__).parent.parent
-ENGINE = ["web/__init__.py", "web/api.py", "web/market.py", "web/matching.py", "web/parts.py", "web/parts.json", "web/seed.py", "hwnet/__init__.py", "hwnet/builds.py", "hwnet/circuit.py",
+ENGINE = ["web/__init__.py", "web/api.py", "web/market.py", "web/matching.py", "web/parts.py", "web/parts.json", "web/seed.py", "web/trial.py", "hwnet/__init__.py", "hwnet/builds.py", "hwnet/circuit.py",
           "hwnet/config.py", "hwnet/diagnosis.py", "hwnet/jury.py", "hwnet/orders.py", "hwnet/receipts.py"]
 # receipts.py imports two names from the SDK, which has no browser build. Unsigned receipts never pass this check.
 STUB = {"bittensor/__init__.py": "", "bittensor/sp_core.py": "CRYPTO_SR25519 = 1\n\n\ndef verify(*args, **kwargs):\n    return False\n"}
