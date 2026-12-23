@@ -94,3 +94,21 @@ def test_certifi_steps_in_only_when_the_system_has_no_certificates(monkeypatch, 
     monkeypatch.setattr(chain.ssl, "get_default_verify_paths", lambda: types.SimpleNamespace(cafile=cafile, capath=capath))
     chain.ensure_certificates()
     assert ("SSL_CERT_FILE" in chain.os.environ) is uses_certifi
+
+
+def test_extra_miner_needs_its_own_coldkey_and_is_paid_for_once(go, monkeypatch):
+    fake = FakeChain()
+    go(fake)
+    sent = len(fake.sent)
+    fake.balances.balance = lambda a: bt.Balance.from_tao(0)
+    miner = types.SimpleNamespace(coldkeypub=types.SimpleNamespace(ss58_address="other"), hotkey=types.SimpleNamespace(ss58_address="extra"))
+    call = lambda name, w=miner: deploy.add_miner(argparse.Namespace(network="test", wallet="w", miner_wallet=name), lambda n, h: WALLET, lambda n: w)
+    with pytest.raises(SystemExit):
+        call("w")
+    with pytest.raises(SystemExit):  # another name for the same coldkey
+        call("alias", types.SimpleNamespace(coldkeypub=WALLET.coldkeypub, hotkey=miner.hotkey))
+    assert len(fake.sent) == sent
+    call("m")
+    call("m")
+    assert [type(i).__name__ for i in fake.sent[sent:]] == ["Transfer", "BurnedRegister"]
+    assert deploy.load_record("test")["extra_miner"] == {"wallet": "m", "hotkey": "extra"}

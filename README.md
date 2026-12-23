@@ -49,6 +49,7 @@ python -m hwnet.deploy status --wallet my-wallet   # read-only
 python -m hwnet.deploy up     --wallet my-wallet   # register, start, stake; asks before every transaction
 python -m hwnet.deploy run    --wallet my-wallet   # three miners and two validators
 python -m hwnet.deploy proof                       # read weights and incentives back
+python -m hwnet.deploy add-miner --wallet my-wallet --miner-wallet my-miner   # optional: a miner the chain pays
 python scripts/rehearse_deploy.py                  # the same steps on the local chain
 ```
 
