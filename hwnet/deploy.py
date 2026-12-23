@@ -6,6 +6,8 @@
     python -m hwnet.deploy proof                      read the weights back from the chain
     python -m hwnet.deploy add-miner --wallet my-wallet --miner-wallet my-miner
                                                       a miner on its own coldkey, which the chain really pays
+    python -m hwnet.deploy pack   --wallet my-wallet --out nodes.tar
+                                                      what a server needs to run the nodes, without any coldkey
 
 Every transaction shows its cost and asks first. ``up`` looks at the chain before
 each step, so running it again after a failure never pays twice. Secrets stay in
@@ -18,6 +20,7 @@ import argparse
 import json
 import subprocess
 import sys
+import tarfile
 import time
 from datetime import datetime, timezone
 from pathlib import Path
@@ -30,6 +33,8 @@ OWNER, VALIDATOR = "hw-owner", "hw-validator"
 MINERS = {"hw-miner-1": "expert", "hw-miner-2": "novice", "hw-miner-3": "guesser"}
 EXTRA_MINER, EXTRA_SOLVER = "hw-miner-4", "expert"
 FIRST_PORT = 8101
+# written by scripts/cloud.sh; while it exists, `run` refuses to start a second copy here
+MOVED = Path("deploy/running-on-server")
 S = bt.storage.SubtensorModule
 
 
@@ -251,6 +256,9 @@ def run(a, keys=None) -> int:
     rec = load_record(a.network)
     if not rec:
         raise SystemExit("Run `up` first.")
+    if MOVED.exists():
+        raise SystemExit(f"The nodes already run on the server {MOVED.read_text().strip()}. Two copies would spoil each other's rounds.\n"
+                         "To bring them back here: bash scripts/cloud.sh back <server IP>")
     base = [sys.executable, "-m", "hwnet.cli"]
     common = ["--network", a.network, "--netuid", str(rec["netuid"])]
     solvers, addresses, wallets = dict(MINERS), dict(rec["hotkeys"]), {}
@@ -275,12 +283,59 @@ def run(a, keys=None) -> int:
         for name, folder in ((VALIDATOR, state), (OWNER, f"{state}-owner")):
             validators.append(subprocess.Popen(
                 [*base, "validator", *common, *keys(name), "--label", name, "--state", folder, "--bootstrap", *urls, *(["--once"] if a.once else [])]))
-        return max(v.wait() for v in validators)
+        if a.once:
+            return max(v.wait() for v in validators)
+        # none of these should ever end; stop everything if one does, so a supervisor can restart the set
+        while all(p.poll() is None for p in (*validators, *miners)):
+            time.sleep(2)
+        print("A node stopped; see logs/. Stopping the others.", flush=True)
+        return 1
     except KeyboardInterrupt:
         return 0
     finally:
         for p in (*validators, *miners):
             p.terminate()
+
+
+def pack(a) -> list[str]:
+    """Bundle what `run` needs on another machine: the node hotkeys, public addresses and round state.
+
+    Files are picked by name, never by folder, so a coldkey cannot slip in. The
+    nodes sign with hotkeys only; moving money still takes the coldkey, which stays here.
+    """
+    rec = load_record(a.network)
+    if not rec:
+        raise SystemExit("Run `up` first.")
+    nodes = [(a.wallet, name, address) for name, address in rec["hotkeys"].items()]
+    if extra := rec.get("extra_miner"):
+        nodes.append((extra["wallet"], EXTRA_MINER, extra["hotkey"]))
+    files = {f"deploy/{record_path(a.network).name}": record_path(a.network)}
+    for wallet_name, name, address in nodes:
+        w = bt.Wallet(name=wallet_name, hotkey=name)
+        if not w.hotkey_file.exists_on_device() or w.hotkey.ss58_address != address:
+            raise SystemExit(f"The key file of {name} in wallet {wallet_name} is missing or is not the registered one.")
+        for f in (w.coldkeypub_file, w.hotkey_file, w.hotkeypub_file):
+            if f.exists_on_device():
+                path = Path(f.path)
+                inner = path.name if f is w.coldkeypub_file else f"hotkeys/{path.name}"
+                files[f".bittensor/wallets/{wallet_name}/{inner}"] = path
+    state = f"{record_path(a.network).stem}-{rec['netuid']}"
+    for folder in (state, f"{state}-owner"):
+        for path in sorted(Path("state", folder).glob("*.json")):
+            files[f"state/{folder}/{path.name}"] = path
+    out = Path(a.out)
+    out.touch(mode=0o600)
+    out.chmod(0o600)
+    with tarfile.open(out, "w") as tar:
+        for name, path in files.items():
+            info = tarfile.TarInfo(name)  # name, size, mode and time only: no user name from this computer
+            info.size, info.mode, info.mtime = path.stat().st_size, 0o600, int(path.stat().st_mtime)
+            with path.open("rb") as f:
+                tar.addfile(info, f)
+    print(f"For the server: hotkeys {', '.join(name for _, name, _ in nodes)}; public addresses; "
+          f"round state ({sum(n.startswith('state/') for n in files)} files).")
+    print("Not included: any coldkey, its password or its recovery phrase.")
+    return list(files)
 
 
 def proof(a) -> dict:
@@ -317,7 +372,7 @@ def _weight_rows(s, netuid: int) -> list:
 def main() -> None:
     p = argparse.ArgumentParser(prog="hwnet.deploy")
     sub = p.add_subparsers(required=True)
-    for name, fn in (("status", status), ("up", up), ("run", run), ("proof", proof), ("add-miner", add_miner)):
+    for name, fn in (("status", status), ("up", up), ("run", run), ("proof", proof), ("add-miner", add_miner), ("pack", pack)):
         c = sub.add_parser(name)
         c.set_defaults(fn=fn, hotkeys=None)
         c.add_argument("--network", default="test")
@@ -330,6 +385,8 @@ def main() -> None:
             c.add_argument("--stake", type=float, default=10.0, help="test TAO to stake on the validator")
         if name == "add-miner":
             c.add_argument("--miner-wallet", required=True, help="another wallet name; created if it does not exist")
+        if name == "pack":
+            c.add_argument("--out", required=True, help="tar file to write; delete it after use, it holds hotkeys")
         if name == "run":
             c.add_argument("--once", action="store_true", help="one round, then stop")
     a = p.parse_args()

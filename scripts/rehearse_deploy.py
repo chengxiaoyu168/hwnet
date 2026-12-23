@@ -62,12 +62,14 @@ def main() -> None:
     # as on testnet: the owner's hotkey holds most of the stake, so it has to vote as well
     chain.send(s, bt.AddStake(hotkey_ss58=hotkeys[deploy.OWNER], netuid=f["netuid"], amount_tao=1000, slippage_protection=False), wallet_of("", deploy.OWNER))
 
-    # a node must run unattended: with a password-locked coldkey, these two still have to work
+    # a server gets no coldkey at all: with only the hotkey and the public address, these two still have to work
     hot = dev_wallet("//Alice", URIS[deploy.VALIDATOR]).hotkey
     keyless = bt.Wallet(name="locked", hotkey="hot", path=os.getcwd())
     keyless.create_new_coldkey(coldkey_password="a password nobody types", suppress=True)
     keyless.hotkey_file.set_keypair(hot, encrypt=False, overwrite=True)
+    Path(keyless.coldkey_file.path).unlink()
     keyless = bt.Wallet(name="locked", hotkey="hot", path=os.getcwd())  # forget the unlocked key
+    assert not keyless.coldkey_file.exists_on_device() and keyless.coldkeypub.ss58_address
     chain.publish_commitment(s, keyless, f["netuid"], "ab" * 32)
     assert chain.read_commitment(s, f["netuid"], hot.ss58_address)[0] == "ab" * 32
     chain.set_weights(s, keyless, f["netuid"], {0: 0.85, 2: 0.15})
