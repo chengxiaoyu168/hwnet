@@ -237,14 +237,17 @@ def proof(a) -> dict:
     s, n = chain.connect(a.network), rec["netuid"]
     names = {v: k for k, v in rec["hotkeys"].items()}
     neurons = list(s.subnets.metagraph(n))
-    rows = [{"uid": x.uid, "hotkey": x.hotkey, "role": names.get(x.hotkey, "other"), "permit": bool(x.validator_permit), "incentive": float(x.incentive), "dividends": float(x.dividends)} for x in neurons]
+    rows = [{"uid": x.uid, "hotkey": x.hotkey, "role": names.get(x.hotkey, "other"), "permit": bool(x.validator_permit), "incentive": float(x.incentive), "dividends": float(x.dividends), "alpha_stake": float(x.alpha_stake.amount)} for x in neurons]
     weights = [w if isinstance(w, dict) else getattr(w, "__dict__", str(w)) for w in _weight_rows(s, n)]
-    out = {"network": a.network, "netuid": n, "block": s.block, "read_at": datetime.now(timezone.utc).isoformat(timespec="seconds"), "weights": weights, "neurons": rows}
+    # the chain burns the miner share of every hotkey that belongs to the subnet owner's coldkey
+    burned = (s.query(S.MinerBurned, [n]) or {}).get("bits", 0) / 2**32
+    out = {"network": a.network, "netuid": n, "block": s.block, "miner_emission_burned": burned, "read_at": datetime.now(timezone.utc).isoformat(timespec="seconds"), "weights": weights, "neurons": rows}
     Path("deploy").mkdir(exist_ok=True)
     path = Path("deploy") / f"proof-{n}-{out['block']}.json"
     path.write_text(json.dumps(out, indent=1, default=str))
     for r in rows:
-        print(f"UID {r['uid']} {r['role']:13} incentive {r['incentive']:.4f}  permit {r['permit']}")
+        print(f"UID {r['uid']} {r['role']:13} incentive {r['incentive']:.4f}  alpha {r['alpha_stake']:.2f}  permit {r['permit']}")
+    print(f"miner emission burned by the chain: {burned:.0%}")
     print(f"weights on chain: {weights or 'none yet; with commit-reveal they appear about one tempo (72 min) after the commit'}")
     print(f"saved {path}")
     return out
