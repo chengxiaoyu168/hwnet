@@ -22,6 +22,7 @@ NAMES = {  # public hotkeys of the project's own nodes
     "5EUH3MnjW4zemgAum4cDPZ784Gs2yLEo9rLqNYirNBMXuuyY": "hw-miner-1",
     "5F6vAnhCDySeUpmt2fjvN2tanZrcU1tcRunJpPj22mDrdrUF": "hw-miner-2",
     "5DDMFEMjnM6k5KfiT7MtpWq878xLGHtaTLukUg7GNuaL61Ds": "hw-miner-3",
+    "5DCtUxUy6P9ejmeg7eAvdDRe9iDdWFvvC3efyfA24Xi1ZJ27": "hw-miner-4",
 }
 S = bt.storage.SubtensorModule
 
@@ -29,13 +30,14 @@ S = bt.storage.SubtensorModule
 def read(s) -> dict:
     """Everything the network page shows, from the chain."""
     tempo, miner_alpha = chain.tempo_info(s, NETUID)
-    owner_hotkey = str(s.query(S.SubnetOwnerHotkey, [NETUID]))
+    owner_hotkey, owner_coldkey = str(s.query(S.SubnetOwnerHotkey, [NETUID])), str(s.query(S.SubnetOwner, [NETUID]))
     neurons = []
     for n in s.subnets.metagraph(NETUID):
         role = "owner" if n.hotkey == owner_hotkey else "validator" if n.validator_permit else "miner"
+        # the chain burns the miner share of every hotkey on the subnet owner's coldkey
         neurons.append({
             "uid": n.uid, "hotkey": n.hotkey, "name": NAMES.get(n.hotkey), "role": role, "permit": bool(n.validator_permit), "stake": float(n.alpha_stake.amount),
-            "incentive": float(n.incentive), "dividends": float(n.dividends), "last_update": int(n.last_update), "registered": int(n.block_at_registration)})
+            "incentive": float(n.incentive), "dividends": float(n.dividends), "last_update": int(n.last_update), "registered": int(n.block_at_registration), "burned": n.coldkey == owner_coldkey})
     weights = s.weights.weights(NETUID)
     rows = [{"from": int(v), "to": int(u), "weight": float(w)} for v, row in weights.items() for u, w in row.items()] if isinstance(weights, dict) else []
     total = {r["from"]: 0.0 for r in rows}
@@ -43,7 +45,8 @@ def read(s) -> dict:
         total[r["from"]] += r["weight"]
     for r in rows:
         r["weight"] = r["weight"] / total[r["from"]] if total[r["from"]] else 0.0
-    return {"netuid": NETUID, "block": int(s.block), "tempo": tempo, "miner_alpha_per_tempo": miner_alpha / 1e9, "neurons": neurons, "weights": rows, "read_at": time.time()}
+    return {"netuid": NETUID, "block": int(s.block), "tempo": tempo, "miner_alpha_per_tempo": miner_alpha / 1e9,
+            "miner_burned": (s.query(S.MinerBurned, [NETUID]) or {}).get("bits", 0) / 2**32, "neurons": neurons, "weights": rows, "read_at": time.time()}
 
 
 class Reader:
