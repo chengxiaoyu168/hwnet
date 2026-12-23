@@ -410,3 +410,9 @@ def test_pages_only_load_their_own_files(web):
     r = web.get("/")
     assert r.status_code == 200 and "default-src 'self'" in r.headers["content-security-policy"]
     assert not re.search(r"(src|href)=\"https?:", r.text)
+
+
+def test_the_saved_chain_reading_knows_every_node_and_who_is_paid():
+    n = json.loads((STATIC / "network.json").read_text())
+    assert all(x["name"] for x in n["neurons"])
+    assert [x["name"] for x in n["neurons"] if x["role"] == "miner" and not x["burned"]] == ["hw-miner-4"]
