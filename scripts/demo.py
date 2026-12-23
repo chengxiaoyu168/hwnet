@@ -224,6 +224,10 @@ def main() -> None:
     for uid, w in report["weights"].items():
         print(f"   uid {uid}: weight {w:.4f} -> incentive {got[int(uid)]:.4f}")
         assert abs(got[int(uid)] - w) < 0.001, "the chain disagrees with our weights"
+    expert = keys["expert"].ss58_address
+    paid = next(n for n in s.subnets.metagraph(netuid) if n.hotkey == expert).alpha_stake.amount
+    print(f"   the expert miner, on its own coldkey, now holds {paid:.4f} alpha")
+    assert paid > 0, "the miner was not paid"
 
     step("7. Anyone can recheck the validator")
     for r, prev in zip(v_reports, [None, v_reports[0]]):

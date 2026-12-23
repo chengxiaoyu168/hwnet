@@ -1,0 +1,70 @@
+{
+ "network": "test",
+ "netuid": 757,
+ "block": 8720445,
+ "miner_emission_burned": 1.0,
+ "read_at": "2026-12-23T01:32:59+00:00",
+ "weights": [
+  {
+   "validator_uid": 0,
+   "weights": {
+    "0": 0.85,
+    "2": 0.15
+   }
+  },
+  {
+   "validator_uid": 1,
+   "weights": {
+    "0": 0.85,
+    "2": 0.15
+   }
+  }
+ ],
+ "neurons": [
+  {
+   "uid": 0,
+   "hotkey": "5GBMJ5sHd9uiviRXHi8ekV1Uonhgh1rYAXqAQx4cPwSZUjmB",
+   "role": "hw-owner",
+   "permit": true,
+   "incentive": 0.8499885557335775,
+   "dividends": 0.9526054779888609,
+   "alpha_stake": 2246.051041708
+  },
+  {
+   "uid": 1,
+   "hotkey": "5EkF8DVNszDJ23ncQzr8tTxCwA9SGnkhbDvZgK5sLTmEAyMX",
+   "role": "hw-validator",
+   "permit": true,
+   "incentive": 0.0,
+   "dividends": 0.04737926298924239,
+   "alpha_stake": 453.184666349
+  },
+  {
+   "uid": 2,
+   "hotkey": "5EUH3MnjW4zemgAum4cDPZ784Gs2yLEo9rLqNYirNBMXuuyY",
+   "role": "hw-miner-1",
+   "permit": false,
+   "incentive": 0.14999618524452582,
+   "dividends": 0.0,
+   "alpha_stake": 0.0
+  },
+  {
+   "uid": 3,
+   "hotkey": "5F6vAnhCDySeUpmt2fjvN2tanZrcU1tcRunJpPj22mDrdrUF",
+   "role": "hw-miner-2",
+   "permit": false,
+   "incentive": 0.0,
+   "dividends": 0.0,
+   "alpha_stake": 0.0
+  },
+  {
+   "uid": 4,
+   "hotkey": "5DDMFEMjnM6k5KfiT7MtpWq878xLGHtaTLukUg7GNuaL61Ds",
+   "role": "hw-miner-3",
+   "permit": false,
+   "incentive": 0.0,
+   "dividends": 0.0,
+   "alpha_stake": 0.0
+  }
+ ]
+}
