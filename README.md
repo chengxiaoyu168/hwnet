@@ -13,8 +13,9 @@ results in it are simulated.
 
 **Status, 23 Dec 2026:** the whole loop runs on a private local chain. The subnet is registered
 on Bittensor testnet as **NetUID 757** (block 8716551). Validators set
-weights there, and the chain settles [matching incentives](evidence/README.md). All nodes are ours, so the chain
-burns the miner share; no outside miner has been paid yet.
+weights there, and the chain settles [matching incentives](evidence/README.md). A miner on its
+own wallet received 11.26 alpha in the first epoch that counted it. All nodes are still run by us; no outside
+engineer has joined yet.
 
 ## Run it
 
