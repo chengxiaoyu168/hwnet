@@ -6,14 +6,15 @@ import { Orders, OrderPage } from './order.js';
 import { Bench } from './bench.js';
 import { Cases, CasePage } from './jury.js';
 import { Network } from './network.js';
+import { Trial, BackToTrial } from './trial.js';
 
 const NAV = {
   customer: [['orders', 'My orders'], ['find', 'Engineers'], ['board', 'Leaderboard'], ['network', 'Network']],
-  engineer: [['bench', 'Workbench'], ['board', 'Leaderboard'], ['network', 'Network']],
+  engineer: [['bench', 'Workbench'], ['trial', 'Trial'], ['board', 'Leaderboard'], ['network', 'Network']],
   juror: [['jury', 'Cases'], ['board', 'Leaderboard'], ['network', 'Network']],
 };
-const PAGES = { orders: Orders, order: OrderPage, find: Find, engineer: Profile, post: Post, bench: Bench, jury: Cases, case: CasePage, board: Board, network: Network };
-const OWNER = { orders: 'customer', post: 'customer', bench: 'engineer', jury: 'juror', case: 'juror' };
+const PAGES = { orders: Orders, order: OrderPage, find: Find, engineer: Profile, post: Post, bench: Bench, jury: Cases, case: CasePage, board: Board, network: Network, trial: Trial };
+const OWNER = { orders: 'customer', post: 'customer', bench: 'engineer', trial: 'engineer', jury: 'juror', case: 'juror' };
 const route = () => { const [, page, id] = location.hash.match(/^#([a-z]+)(?:-(.+))?$/) || []; return PAGES[page] ? { page, id: id && decodeURIComponent(id) } : { page: 'home' }; };
 
 function App() {
@@ -28,7 +29,8 @@ function App() {
       <nav>${NAV[a.role].map(([p, n]) => html`<a href=${'#' + p} aria-current=${r.page === p || (p === 'orders' && r.page === 'order') || (p === 'jury' && r.page === 'case') ? 'page' : null}>${t(n)}</a>`)}</nav>
       <div class="roles" role="group" aria-label=${t('View as')}>${Object.entries(ROLE).map(([k, n]) => html`<button type="button" aria-pressed=${a.role === k} onClick=${() => pick(k)}>${t(n)}</button>`)}</div>
       <button type="button" class="lang" onClick=${() => setLang(a.lang === 'zh' ? 'en' : 'zh')}>${a.lang === 'zh' ? 'English' : '中文'}</button></div></header>
-    ${r.page === 'home' ? html`<${Home}/>` : wait ? html`<main class="wrap page" aria-busy="true"></main>` : a.view ? html`<${Page} id=${r.id} jobId=${r.id} key=${r.page + (r.id || '')}/>` : html`<p class="boot">${a.offline ? t('The server does not answer. Is it still running?') : t('Opening the workshop') + (app.loaded ? ` ${Math.round(app.loaded * 100)}%` : '')}</p>`}
+    ${r.page === 'order' && html`<${BackToTrial} id=${r.id}/>`}
+    ${r.page === 'home' ? html`<${Home}/>` : wait ? html`<main class="wrap page" aria-busy="true"></main>` : a.view ? html`<${Page} id=${r.id} jobId=${r.id} key=${r.page + (r.id || '')}/>` : html`<p class="boot">${a.offline ? (a.preview ? t('This browser could not start the page. Reload it, or open the link in Chrome, Edge or Safari.') : t('The server does not answer. Is it still running?')) : t('Opening the workshop') + (app.loaded ? ` ${Math.round(app.loaded * 100)}%` : '')}${a.preview && !a.offline && html`<small>${t('The first visit downloads about 6 MB, so it can take a minute.')}</small>`}</p>`}
     <footer class="demo"><div class="wrap"><p>${a.offline && a.view ? t('The server does not answer. Is it still running?') : t('Prototype. Money, couriers and people are simulated.')}</p>
       <div class="row"><span>${a.view?.skipped ? t('{n} days skipped', { n: a.view.skipped }) : t('Demo clock')}</span><${Btn} kind="ghost small" onClick=${() => act('skip_days', { days: 1 }, 'demo', '')}>${t('+1 day')}</${Btn}><${Btn} kind="ghost small" onClick=${() => act('skip_days', { days: 3 }, 'demo', '')}>${t('+3 days')}</${Btn}><${Reset}/></div></div></footer>
     ${a.toast && html`<div class=${'toast' + (a.toast.bad ? ' bad' : '')} role="status">${t(a.toast.text)}</div>`}`;

@@ -1,0 +1,120 @@
+{
+ "netuid": 757,
+ "block": 8722319,
+ "tempo": 360,
+ "miner_alpha_per_tempo": 147.6,
+ "miner_burned": 0.9237222312949598,
+ "neurons": [
+  {
+   "uid": 0,
+   "hotkey": "5GBMJ5sHd9uiviRXHi8ekV1Uonhgh1rYAXqAQx4cPwSZUjmB",
+   "name": "hw-owner",
+   "role": "owner",
+   "permit": true,
+   "stake": 3310.805536078,
+   "incentive": 0.8500343327992675,
+   "dividends": 0.9581750209811551,
+   "last_update": 8722002,
+   "registered": 8716551,
+   "burned": true
+  },
+  {
+   "uid": 1,
+   "hotkey": "5EkF8DVNszDJ23ncQzr8tTxCwA9SGnkhbDvZgK5sLTmEAyMX",
+   "name": "hw-validator",
+   "role": "validator",
+   "permit": true,
+   "stake": 462.382989442,
+   "incentive": 0.0,
+   "dividends": 0.04180971999694819,
+   "last_update": 8722002,
+   "registered": 8716568,
+   "burned": true
+  },
+  {
+   "uid": 2,
+   "hotkey": "5EUH3MnjW4zemgAum4cDPZ784Gs2yLEo9rLqNYirNBMXuuyY",
+   "name": "hw-miner-1",
+   "role": "miner",
+   "permit": false,
+   "stake": 0.0,
+   "incentive": 0.07367055771725033,
+   "dividends": 0.0,
+   "last_update": 8716574,
+   "registered": 8716574,
+   "burned": true
+  },
+  {
+   "uid": 3,
+   "hotkey": "5F6vAnhCDySeUpmt2fjvN2tanZrcU1tcRunJpPj22mDrdrUF",
+   "name": "hw-miner-2",
+   "role": "miner",
+   "permit": false,
+   "stake": 0.0,
+   "incentive": 0.0,
+   "dividends": 0.0,
+   "last_update": 8716581,
+   "registered": 8716581,
+   "burned": true
+  },
+  {
+   "uid": 4,
+   "hotkey": "5DDMFEMjnM6k5KfiT7MtpWq878xLGHtaTLukUg7GNuaL61Ds",
+   "name": "hw-miner-3",
+   "role": "miner",
+   "permit": false,
+   "stake": 0.0,
+   "incentive": 0.0,
+   "dividends": 0.0,
+   "last_update": 8716587,
+   "registered": 8716587,
+   "burned": true
+  },
+  {
+   "uid": 5,
+   "hotkey": "5DCtUxUy6P9ejmeg7eAvdDRe9iDdWFvvC3efyfA24Xi1ZJ27",
+   "name": "hw-miner-4",
+   "role": "miner",
+   "permit": false,
+   "stake": 11.258661486,
+   "incentive": 0.07626459143968872,
+   "dividends": 0.0,
+   "last_update": 8721429,
+   "registered": 8721429,
+   "burned": false
+  }
+ ],
+ "weights": [
+  {
+   "from": 0,
+   "to": 0,
+   "weight": 0.8500000000000001
+  },
+  {
+   "from": 0,
+   "to": 2,
+   "weight": 0.0743839169909209
+  },
+  {
+   "from": 0,
+   "to": 5,
+   "weight": 0.07561608300907913
+  },
+  {
+   "from": 1,
+   "to": 0,
+   "weight": 0.85
+  },
+  {
+   "from": 1,
+   "to": 2,
+   "weight": 0.07469520103761348
+  },
+  {
+   "from": 1,
+   "to": 5,
+   "weight": 0.07530479896238651
+  }
+ ],
+ "read_at": 1798012058.9297795
+}

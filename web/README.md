@@ -51,6 +51,32 @@ needs a Digi-Key credit account. The cart link follows
 parts filled a real cart with the right parts, quantities and references. Two of the three prices had gone up since the
 snapshot, and the shop added an estimated tariff to two parts, so the page says its total leaves tariffs out.
 
+## The trial for outside engineers
+
+`#trial` asks a hardware engineer for about 20 minutes: find the fault on three boards, walk one practice job, answer
+nine questions. The boards, readings and grades are `hwnet/diagnosis.py`, which also examines the miners. The page sends
+nothing. It writes a text that the engineer copies to whoever invited them, and
+
+```bash
+python -m web.trial reply.txt
+```
+
+works the scores out again from the seeds, readings and answers in that text. The seed is made in the visitor's browser,
+so a reply shows what someone did, not that nobody helped them.
+
+## The public copy
+
+`docs/app/` is the preview build, served by GitHub Pages at <https://chengxiaoyu168.github.io/hwnet/app/>; `docs/try/`
+leads to its trial page. After a change in `web/static` or in the engine, build it again and commit it:
+
+```bash
+npm pack pyodide@314.0.8 && tar xzf pyodide-314.0.8.tgz
+python -m web.preview docs/app package
+```
+
+`docs/app/pyodide/` is an unmodified copy of [Pyodide](https://github.com/pyodide/pyodide) 314.0.8 (MPL 2.0), except that
+its standard library is stored as text.
+
 ## Files
 
 | Path | What it does |
@@ -60,6 +86,7 @@ snapshot, and the shop added an estimated tariff to two parts, so the page says 
 | `parts.py`, `parts.json` | The parts agent and the parts it knows |
 | `seed.py` | Sample people and orders, played through the real rules |
 | `network.py` | Testnet reader, jury block, receipt keys. `python -m web.network` refreshes `network.json` |
+| `trial.py` | The exam as a person takes it, and a reader for the replies |
 | `api.py`, `server.py` | The calls the page makes, sandboxes, uploads |
 | `preview.py` | Builds a copy that runs without a server, for sharing as a static page |
 | `static/` | The page. No build step. `js/zh.js` holds the Chinese text |
