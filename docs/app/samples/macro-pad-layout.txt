@@ -1,0 +1,7 @@
+Four-key macro pad, layout notes (sample file)
+
+SW1..SW4   key switches to GPIO2, 3, 4, 5 and GND
+ENC1       rotary encoder A, B, push to GPIO6, 7, 8
+D1..D4     addressable LEDs in a chain, data from GPIO9
+C1..C4     100 nF at each LED, as close as the pads allow
+Case: two printed halves, four M2.5 x 8 screws

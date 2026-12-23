@@ -1,0 +1,6 @@
+Room air sensor, assembly notes (sample file)
+
+U1  ESP32-C3 module      U2  AP2112K-3.3      U3  SCD41 CO2 sensor
+SDA GPIO4, SCL GPIO5, 4.7 k pull-ups
+U3 needs an open air path: do not cover the vents of the case
+First power-on: 3.3 V rail before the sensor is fitted

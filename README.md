@@ -43,6 +43,9 @@ Post a design, filter engineers or have one assigned, then follow one order thro
 hand-in, rework, jury, delivery and receipt. Switch between customer, engineer and juror at the top, and
 between English and Chinese. It needs no wallet and no local chain. Details: [web/README.md](web/README.md).
 
+Without installing: **[open the page](https://chengxiaoyu168.github.io/hwnet/app/)**. Hardware engineers can
+**[take a 20-minute trial](https://chengxiaoyu168.github.io/hwnet/try/)** with the exam our miners take.
+
 ## Testnet
 
 ```bash
