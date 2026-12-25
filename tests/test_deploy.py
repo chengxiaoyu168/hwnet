@@ -1,5 +1,7 @@
 import argparse
 import builtins
+import json
+import tarfile
 import types
 
 import bittensor as bt
@@ -112,3 +114,51 @@ def test_extra_miner_needs_its_own_coldkey_and_is_paid_for_once(go, monkeypatch)
     call("m")
     assert [type(i).__name__ for i in fake.sent[sent:]] == ["Transfer", "BurnedRegister"]
     assert deploy.load_record("test")["extra_miner"] == {"wallet": "m", "hotkey": "extra"}
+
+
+@pytest.fixture
+def packed(monkeypatch, tmp_path):
+    """Two wallets with coldkeys on disk, a record and some round state, as on the user's computer."""
+    monkeypatch.chdir(tmp_path)
+    real = bt.Wallet
+    wallet = lambda name, hotkey: real(name=name, hotkey=hotkey, path=str(tmp_path / "wallets"))
+    addresses = {}
+    for name, hotkeys in (("w", HOTKEYS), ("m", [deploy.EXTRA_MINER])):
+        wallet(name, "any").create_new_coldkey(use_password=False, suppress=True)
+        for h in hotkeys:
+            addresses[h] = wallet(name, h).create_new_hotkey(use_password=False, suppress=True).hotkey.ss58_address
+    wallet("w", "older-project").create_new_hotkey(use_password=False, suppress=True)
+    extra = addresses.pop(deploy.EXTRA_MINER)
+    deploy.save_record("test", {"netuid": 760, "coldkey": "cold", "hotkeys": addresses, "extra_miner": {"wallet": "m", "hotkey": extra}})
+    for folder in ("test-760", "test-760-owner", "test-712"):
+        (tmp_path / "state" / folder).mkdir(parents=True)
+        (tmp_path / "state" / folder / "state.json").write_text("{}")
+    monkeypatch.setattr(deploy.bt, "Wallet", lambda name, hotkey: wallet(name, hotkey))
+    return tmp_path
+
+
+def test_pack_takes_the_nodes_and_leaves_every_coldkey(packed):
+    out = packed / "nodes.tar"
+    deploy.pack(argparse.Namespace(network="test", wallet="w", out=str(out)))
+    assert out.stat().st_mode & 0o777 == 0o600
+    with tarfile.open(out) as tar:
+        files = {m.name: tar.extractfile(m).read() for m in tar}
+    keys = {n.split("wallets/")[1] for n in files if "wallets/" in n and not n.endswith("pub.txt")}
+    assert keys == {f"w/hotkeys/{h}" for h in HOTKEYS} | {f"m/hotkeys/{deploy.EXTRA_MINER}"}
+    assert {n for n in files if n.startswith("state/")} == {"state/test-760/state.json", "state/test-760-owner/state.json"}
+    for name in ("w", "m"):
+        secret = json.loads((packed / "wallets" / name / "coldkey").read_text())["secretPhrase"].encode()
+        assert not any(secret in data for data in files.values())
+
+
+def test_pack_refuses_a_key_that_is_not_the_registered_one(packed):
+    rec = deploy.load_record("test")
+    deploy.save_record("test", {"hotkeys": {**rec["hotkeys"], deploy.OWNER: "someone else"}})
+    with pytest.raises(SystemExit, match=deploy.OWNER):
+        deploy.pack(argparse.Namespace(network="test", wallet="w", out=str(packed / "nodes.tar")))
+
+
+def test_run_refuses_while_a_server_has_the_nodes(packed):
+    deploy.MOVED.write_text("203.0.113.7\n")
+    with pytest.raises(SystemExit, match="203.0.113.7"):
+        deploy.run(argparse.Namespace(network="test", wallet="w", once=False))

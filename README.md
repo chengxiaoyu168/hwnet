@@ -57,7 +57,8 @@ python -m hwnet.deploy add-miner --wallet my-wallet --miner-wallet my-miner   # 
 python scripts/rehearse_deploy.py                  # the same steps on the local chain
 ```
 
-Step by step in Chinese: [docs/testnet.zh.md](docs/testnet.zh.md). Until the first standard build passes, the
+Step by step in Chinese: [docs/testnet.zh.md](docs/testnet.zh.md). To run the nodes on a small server, without
+putting any coldkey there: `scripts/cloud.sh`, [docs/server.zh.md](docs/server.zh.md). Until the first standard build passes, the
 validator runs with `--bootstrap`: the exam pays its 15% and everything else is withheld.
 
 ## Incentive mechanism

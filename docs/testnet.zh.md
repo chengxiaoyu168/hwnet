@@ -52,6 +52,8 @@ caffeinate -i python -m hwnet.deploy run --wallet ea-test
 
 验证者要先拿到许可，最多等 72 分钟。之后每 72 分钟考核一轮并提交权重。按 `Ctrl+C` 停止。
 
+不想一直开着电脑，可以[把节点搬到云服务器](server.zh.md)。
+
 ## 5. 从链上读回证据
 
 第一次提交权重后约 72 分钟，运行：
